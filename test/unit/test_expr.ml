@@ -1128,7 +1128,7 @@ let test_rewrite_quantifier () =
   let rewrite script_src =
     match Parse.Smtml.Script.from_string script_src with
     | Error (`Msg msg) -> Alcotest.failf "cannot parse %S: %s" script_src msg
-    | Ok script -> Rewrite.rewrite script
+    | Ok script -> Rewrite.rewrite script ~no_simpls:false
   in
   let assert_binder expected_binder script_src =
     match rewrite script_src with
