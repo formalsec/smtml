@@ -67,6 +67,10 @@ let timeout =
     & opt (some positive_int) None
     & info [ "t"; "timeout" ] ~doc ~docv:"MS" )
 
+let no_simpls =
+  let doc = "Disable simplifications during rewriting" in
+  Arg.(value & flag & info [ "no-simpls" ] ~doc)
+
 let from_file =
   let doc =
     "File containing a list of files to run. This argument discards any \
@@ -92,13 +96,14 @@ let commands =
       and+ print_statistics
       and+ no_strict_status
       and+ timeout
+      and+ no_simpls
       and+ solver_type
       and+ solver_mode
       and+ from_file
       and+ filenames in
       let settings =
         Settings.Run.make ~debug ~dry ~print_statistics ~no_strict_status
-          ?timeout ~solver_type ~solver_mode ?from_file filenames
+          ?timeout ~no_simpls ~solver_type ~solver_mode ?from_file filenames
       in
       Cmd_run.run settings
     in
