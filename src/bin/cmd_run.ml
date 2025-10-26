@@ -44,7 +44,7 @@ let run (s : Settings.Run.t) : int =
     incr total_tests;
     let start_t = Unix.gettimeofday () in
     let ast =
-      try Compile.until_rewrite file
+      try Compile.until_rewrite file ~no_simpls:s.no_simpls
       with Smtml.Eval.Eval_error err -> Error (`Eval_error err)
     in
     let state =
