@@ -410,9 +410,19 @@ module DolmenIntf = struct
       let rtz = DTerm.Float.roundTowardZero
     end
 
+    (* Build the FP literal from its exact IEEE-754 bit pattern: converting the
+       float through a decimal string loses the sign of [-0.0] and cannot
+       represent NaN, infinities, or large magnitudes. *)
     let v f e s =
-      DTerm.Float.real_to_fp e s DTerm.Float.roundTowardZero
-        (DTerm.Real.mk (Smtml_prelude.Float.to_string f))
+      let bv =
+        match e + s with
+        | 32 -> Bitv.of_z (Z.of_int32 (Int32.bits_of_float f)) 32
+        | 64 -> Bitv.of_z (Z.of_int64 (Int64.bits_of_float f)) 64
+        | _ ->
+          Fmt.failwith "%s:%d: unsupported floating-point size (%d, %d)"
+            __MODULE__ __LINE__ e s
+      in
+      DTerm.Float.ieee_format_to_fp e s bv
 
     let sqrt ~rm t = DTerm.Float.sqrt rm t
 

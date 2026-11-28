@@ -1014,6 +1014,213 @@ module Bitv_test = struct
     ]
 end
 
+module Wasm_soundness_test = struct
+  let f32 = float32
+
+  let f64 = float64
+
+  (* -- #1129: sign predicates must agree with [fp.isNegative]/[fp.isPositive] -- *)
+
+  let test_sign_predicates () =
+    let unop ty op v = Eval.unop ty op v in
+    let ty32 = Ty.Ty_fp 32 in
+    let ty64 = Ty.Ty_fp 64 in
+    (* [-0.0] is negative and not positive. *)
+    check_value "f32.isNegative(-0.)" true_ (unop ty32 Is_negative (f32 (-0.)));
+    check_value "f32.isPositive(-0.)" false_ (unop ty32 Is_positive (f32 (-0.)));
+    check_value "f64.isNegative(-0.)" true_ (unop ty64 Is_negative (f64 (-0.)));
+    check_value "f64.isPositive(-0.)" false_ (unop ty64 Is_positive (f64 (-0.)));
+    (* [+0.0] is positive and not negative. *)
+    check_value "f32.isNegative(+0.)" false_ (unop ty32 Is_negative (f32 0.));
+    check_value "f32.isPositive(+0.)" true_ (unop ty32 Is_positive (f32 0.));
+    (* NaN is neither positive nor negative. *)
+    check_value "f32.isNegative(nan)" false_
+      (unop ty32 Is_negative (f32 Float.nan));
+    check_value "f32.isPositive(nan)" false_
+      (unop ty32 Is_positive (f32 Float.nan));
+    check_value "f64.isNegative(nan)" false_
+      (unop ty64 Is_negative (f64 Float.nan));
+    check_value "f64.isPositive(nan)" false_
+      (unop ty64 Is_positive (f64 Float.nan));
+    (* The other classification predicates on f64. *)
+    check_value "f64.isNormal(1.)" true_ (unop ty64 Is_normal (f64 1.));
+    check_value "f64.isNormal(+0.)" false_ (unop ty64 Is_normal (f64 0.));
+    check_value "f64.isSubnormal(min_positive)" true_
+      (unop ty64 Is_subnormal (f64 0x0.0000000000001p-1022));
+    check_value "f64.isZero(-0.)" true_ (unop ty64 Is_zero (f64 (-0.)));
+    check_value "f64.isInfinite(-inf)" true_
+      (unop ty64 Is_infinite (f64 Float.neg_infinity))
+
+  (* -- #1128: Wasm [min]/[max] vs SMT-LIB [fp.min]/[fp.max] -- *)
+
+  let binop ty op a b = Eval.binop ty op a b
+
+  let test_min_max_nan () =
+    let ty32 = Ty.Ty_fp 32 in
+    let ty64 = Ty.Ty_fp 64 in
+    (* Wasm [min]/[max] propagate NaN. *)
+    check_value "f32.min(nan, 1.)" (f32 Float.nan)
+      (binop ty32 Min (f32 Float.nan) (f32 1.));
+    check_value "f32.min(1., nan)" (f32 Float.nan)
+      (binop ty32 Min (f32 1.) (f32 Float.nan));
+    check_value "f32.max(nan, 1.)" (f32 Float.nan)
+      (binop ty32 Max (f32 Float.nan) (f32 1.));
+    check_value "f64.max(1., nan)" (f64 Float.nan)
+      (binop ty64 Max (f64 1.) (f64 Float.nan));
+    (* SMT-LIB [fp.min]/[fp.max] return the non-NaN operand. *)
+    check_value "f32.fp.min(nan, 1.)" (f32 1.)
+      (binop ty32 Fp_min (f32 Float.nan) (f32 1.));
+    check_value "f32.fp.min(1., nan)" (f32 1.)
+      (binop ty32 Fp_min (f32 1.) (f32 Float.nan));
+    check_value "f64.fp.max(nan, 2.)" (f64 2.)
+      (binop ty64 Fp_max (f64 Float.nan) (f64 2.));
+    check_value "f64.fp.max(2., nan)" (f64 2.)
+      (binop ty64 Fp_max (f64 2.) (f64 Float.nan))
+
+  let test_min_max_zeros () =
+    let ty32 = Ty.Ty_fp 32 in
+    let ty64 = Ty.Ty_fp 64 in
+    (* Wasm [min] returns -0.0 and [max] returns +0.0 when both are zeros. *)
+    check_value "f32.min(+0., -0.)" (f32 (-0.))
+      (binop ty32 Min (f32 0.) (f32 (-0.)));
+    check_value "f32.min(-0., +0.)" (f32 (-0.))
+      (binop ty32 Min (f32 (-0.)) (f32 0.));
+    check_value "f32.max(+0., -0.)" (f32 0.)
+      (binop ty32 Max (f32 0.) (f32 (-0.)));
+    check_value "f32.max(-0., +0.)" (f32 0.)
+      (binop ty32 Max (f32 (-0.)) (f32 0.));
+    check_value "f64.min(+0., -0.)" (f64 (-0.))
+      (binop ty64 Min (f64 0.) (f64 (-0.)));
+    check_value "f64.max(+0., -0.)" (f64 0.)
+      (binop ty64 Max (f64 0.) (f64 (-0.)))
+
+  (* -- #1130: saturating truncations -- *)
+
+  let sat32_s x = Eval.cvtop (Ty_bitv 32) Trunc_sat_f32_s (f32 x)
+
+  let sat32_s64 x = Eval.cvtop (Ty_bitv 32) Trunc_sat_f64_s (f64 x)
+
+  let sat32_u x = Eval.cvtop (Ty_bitv 32) Trunc_sat_f32_u (f32 x)
+
+  let sat32_u64 x = Eval.cvtop (Ty_bitv 32) Trunc_sat_f64_u (f64 x)
+
+  let sat64_s x = Eval.cvtop (Ty_bitv 64) Trunc_sat_f32_s (f32 x)
+
+  let sat64_s64 x = Eval.cvtop (Ty_bitv 64) Trunc_sat_f64_s (f64 x)
+
+  let sat64_u x = Eval.cvtop (Ty_bitv 64) Trunc_sat_f32_u (f32 x)
+
+  let sat64_u64 x = Eval.cvtop (Ty_bitv 64) Trunc_sat_f64_u (f64 x)
+
+  let trunc32_s x = Eval.cvtop (Ty_bitv 32) TruncSF32 (f32 x)
+
+  let trunc32_s64 x = Eval.cvtop (Ty_bitv 32) TruncSF64 (f64 x)
+
+  let trunc32_u64 x = Eval.cvtop (Ty_bitv 32) TruncUF64 (f64 x)
+
+  let test_trunc_sat_nan () =
+    let nan32 = Value.Num (F32 0x7fc0_0000l) in
+    let nan32_neg = Value.Num (F32 0xff8a_1d2bl) in
+    let nan64 = Value.Num (F64 0x7ff8_0000_0000_0000L) in
+    check_value "sat f32->i32 s" (int32 0l)
+      (Eval.cvtop (Ty_bitv 32) Trunc_sat_f32_s nan32);
+    check_value "sat f32->i32 s (neg payload)" (int32 0l)
+      (Eval.cvtop (Ty_bitv 32) Trunc_sat_f32_s nan32_neg);
+    check_value "sat f32->i32 u" (int32 0l)
+      (Eval.cvtop (Ty_bitv 32) Trunc_sat_f32_u nan32);
+    check_value "sat f64->i32 s" (int32 0l)
+      (Eval.cvtop (Ty_bitv 32) Trunc_sat_f64_s nan64);
+    check_value "sat f64->i32 u" (int32 0l)
+      (Eval.cvtop (Ty_bitv 32) Trunc_sat_f64_u nan64);
+    check_value "sat f32->i64 s" (int64 0L)
+      (Eval.cvtop (Ty_bitv 64) Trunc_sat_f32_s nan32);
+    check_value "sat f32->i64 u" (int64 0L)
+      (Eval.cvtop (Ty_bitv 64) Trunc_sat_f32_u nan32);
+    check_value "sat f64->i64 s" (int64 0L)
+      (Eval.cvtop (Ty_bitv 64) Trunc_sat_f64_s nan64);
+    check_value "sat f64->i64 u" (int64 0L)
+      (Eval.cvtop (Ty_bitv 64) Trunc_sat_f64_u nan64)
+
+  let test_trunc_traps_on_nan () =
+    Alcotest.check_raises "trunc f32->i32 s nan"
+      (Eval.Eval_error `Conversion_to_integer) (fun () ->
+      ignore (Eval.cvtop (Ty_bitv 32) TruncSF32 (f32 Float.nan)) );
+    Alcotest.check_raises "trunc f64->i64 u nan"
+      (Eval.Eval_error `Conversion_to_integer) (fun () ->
+      ignore (Eval.cvtop (Ty_bitv 64) TruncUF64 (f64 Float.nan)) )
+
+  let test_trunc_sat_ranges () =
+    (* Saturation of NaN and ±inf. *)
+    check_value "sat f32->i32 s +inf" (int32 Int32.max_int)
+      (sat32_s Float.infinity);
+    check_value "sat f32->i32 s -inf" (int32 Int32.min_int)
+      (sat32_s Float.neg_infinity);
+    check_value "sat f32->i32 u +inf" (int32 (-1l)) (sat32_u Float.infinity);
+    check_value "sat f32->i32 u -inf" (int32 0l) (sat32_u Float.neg_infinity);
+    (* Values in the open interval (-1, 0) saturate to zero. *)
+    check_value "sat f32->i32 u -0.5" (int32 0l) (sat32_u (-0.5));
+    (* -0.0 and +0.0. *)
+    check_value "sat f32->i32 u -0." (int32 0l) (sat32_u (-0.));
+    check_value "sat f32->i32 u +0." (int32 0l) (sat32_u 0.);
+    (* Exact signed bounds. *)
+    check_value "sat f32->i32 s 2^31" (int32 Int32.max_int) (sat32_s 0x1p31);
+    check_value "sat f32->i32 s -2^31" (int32 Int32.min_int) (sat32_s (-0x1p31));
+    check_value "sat f64->i32 s 2^31" (int32 Int32.max_int) (sat32_s64 0x1p31);
+    check_value "sat f64->i32 s -2^31" (int32 Int32.min_int)
+      (sat32_s64 (-0x1p31));
+    (* Just below the signed minimum must saturate to [min_int]. *)
+    check_value "sat f64->i32 s -2^31-0.5" (int32 Int32.min_int)
+      (sat32_s64 (-2147483648.5));
+    (* Exact unsigned bounds. *)
+    check_value "sat f32->i32 u 2^32" (int32 (-1l)) (sat32_u 0x1p32);
+    check_value "sat f64->i32 u 2^32" (int32 (-1l)) (sat32_u64 0x1p32);
+    check_value "sat f32->i32 u 4294967040." (int32 (-256l))
+      (sat32_u 4294967040.);
+    (* 64-bit targets. *)
+    check_value "sat f32->i64 s 2^63" (int64 Int64.max_int) (sat64_s 0x1p63);
+    check_value "sat f32->i64 s -2^63" (int64 Int64.min_int) (sat64_s (-0x1p63));
+    check_value "sat f64->i64 s 2^63" (int64 Int64.max_int) (sat64_s64 0x1p63);
+    check_value "sat f64->i64 s -2^63" (int64 Int64.min_int)
+      (sat64_s64 (-0x1p63));
+    check_value "sat f32->i64 u 2^64" (int64 (-1L)) (sat64_u 0x1p64);
+    check_value "sat f64->i64 u 2^64" (int64 (-1L)) (sat64_u64 0x1p64);
+    check_value "sat f64->i64 u 2^63" (int64 Int64.min_int) (sat64_u64 0x1p63)
+
+  let test_trunc_ranges () =
+    (* Non-saturating truncation must accept every in-range value, including
+       values whose fractional part lies beyond the bounds. *)
+    check_value "trunc f64->i32 s -2^31-0.5" (int32 Int32.min_int)
+      (trunc32_s64 (-2147483648.5));
+    check_value "trunc f32->i32 s -2^31" (int32 Int32.min_int)
+      (trunc32_s (-0x1p31));
+    (* Unsigned conversions in [2^31, 2^32) must not overflow. *)
+    check_value "trunc f64->i32 u 3e9"
+      (int32 (Int64.to_int32 3000000000L))
+      (trunc32_u64 3e9);
+    (* Out-of-range values must trap. *)
+    Alcotest.check_raises "trunc f64->i32 s 2^31"
+      (Eval.Eval_error `Integer_overflow) (fun () ->
+      ignore (trunc32_s64 0x1p31) );
+    Alcotest.check_raises "trunc f32->i32 u 2^32"
+      (Eval.Eval_error `Integer_overflow) (fun () ->
+      ignore (Eval.cvtop (Ty_bitv 32) TruncUF32 (f32 0x1p32)) );
+    (* Only inputs below [-1.0] trap; (-1.0, 0.0) truncates towards zero. *)
+    check_value "trunc f64->i32 u -0.5" (int32 0l) (trunc32_u64 (-0.5));
+    Alcotest.check_raises "trunc f64->i32 u -1."
+      (Eval.Eval_error `Integer_overflow) (fun () ->
+      ignore (trunc32_u64 (-1.)) )
+
+  let tests =
+    [ Alcotest.test_case "sign_predicates" `Quick test_sign_predicates
+    ; Alcotest.test_case "min_max_nan" `Quick test_min_max_nan
+    ; Alcotest.test_case "min_max_zeros" `Quick test_min_max_zeros
+    ; Alcotest.test_case "trunc_sat_nan" `Quick test_trunc_sat_nan
+    ; Alcotest.test_case "trunc_traps_on_nan" `Quick test_trunc_traps_on_nan
+    ; Alcotest.test_case "trunc_sat_ranges" `Quick test_trunc_sat_ranges
+    ; Alcotest.test_case "trunc_ranges" `Quick test_trunc_ranges
+    ]
+end
+
 let () =
   Alcotest.run "Eval tests"
     [ (* Unops *)
@@ -1052,4 +1259,5 @@ let () =
     ; ("Bool_test.naryop", [ Bool_test.naryop ])
     ; ("Str_test.naryop", [ Str_test.naryop ])
     ; ("F32_test.regression", [ F32_test.regression_case ])
+    ; ("wasm_soundness", Wasm_soundness_test.tests)
     ]

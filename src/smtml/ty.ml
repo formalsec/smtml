@@ -353,6 +353,11 @@ module Binop = struct
     | Regexp_inter
     | Regexp_diff
     | Mod
+    | Bvshl
+    | Bvashr
+    | Bvlshr
+    | Fp_min
+    | Fp_max
   [@@deriving ord]
 
   let hash = function
@@ -392,6 +397,11 @@ module Binop = struct
     | Regexp_inter -> 30
     | Regexp_diff -> 31
     | Mod -> 32
+    | Bvshl -> 33
+    | Bvashr -> 34
+    | Bvlshr -> 35
+    | Fp_min -> 36
+    | Fp_max -> 37
 
   let equal o1 o2 =
     match (o1, o2) with
@@ -427,13 +437,19 @@ module Binop = struct
     | Regexp_range, Regexp_range
     | Regexp_inter, Regexp_inter
     | Regexp_diff, Regexp_diff
-    | Mod, Mod ->
+    | Mod, Mod
+    | Bvshl, Bvshl
+    | Bvashr, Bvashr
+    | Bvlshr, Bvlshr
+    | Fp_min, Fp_min
+    | Fp_max, Fp_max ->
       true
     | ( ( Add | Sub | Mul | Div | DivU | Rem | RemU | Shl | ShrA | ShrL | And
         | Or | Xor | Implies | Pow | Min | Max | Copysign | Ext_rotr | Ext_rotl
         | At | List_cons | List_append | Select | String_prefix | String_suffix
         | String_contains | String_last_index | String_in_re | Regexp_range
-        | Regexp_inter | Regexp_diff | Mod )
+        | Regexp_inter | Regexp_diff | Mod | Bvshl | Bvashr | Bvlshr | Fp_min
+        | Fp_max )
       , _ ) ->
       false
 
@@ -471,6 +487,11 @@ module Binop = struct
     | Regexp_inter -> Fmt.string fmt "inter"
     | Regexp_diff -> Fmt.string fmt "diff"
     | Mod -> Fmt.string fmt "mod"
+    | Bvshl -> Fmt.string fmt "bvshl"
+    | Bvashr -> Fmt.string fmt "bvashr"
+    | Bvlshr -> Fmt.string fmt "bvlshr"
+    | Fp_min -> Fmt.string fmt "fp.min"
+    | Fp_max -> Fmt.string fmt "fp.max"
 end
 
 module Relop = struct
@@ -773,6 +794,11 @@ module Smtlib = struct
     | _, Implies -> Fmt.string fmt "=>"
     | Ty_int, Mod -> Fmt.string fmt "mod"
     | Ty_bitv _, Mod -> Fmt.string fmt "bvsmod"
+    | Ty_bitv _, Bvshl -> Fmt.string fmt "bvshl"
+    | Ty_bitv _, Bvashr -> Fmt.string fmt "bvashr"
+    | Ty_bitv _, Bvlshr -> Fmt.string fmt "bvlshr"
+    | Ty_fp _, Fp_min -> Fmt.string fmt "fp.min"
+    | Ty_fp _, Fp_max -> Fmt.string fmt "fp.max"
     | _ -> assert false
 
   let pp_relop fmt ((ty, op) : t * Relop.t) =

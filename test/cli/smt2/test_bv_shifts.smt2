@@ -1,0 +1,15 @@
+(set-logic QF_BV)
+(declare-const x (_ BitVec 32))
+(declare-const y (_ BitVec 64))
+; SMT-LIB shifts saturate: shifting by >= width yields zero (or all ones for
+; bvashr of a negative value). This must not be normalised modulo the width.
+(assert (distinct (bvshl x #x00000020) #x00000000))
+(assert (distinct (bvshl x #x00000021) #x00000000))
+(assert (distinct (bvlshr x #x00000020) #x00000000))
+(assert (distinct (bvlshr #xffffffff #x00000021) #x00000000))
+(assert (distinct (bvashr #x00000001 #x00000020) #x00000000))
+(assert (distinct (bvashr #x80000000 #x00000020) #xffffffff))
+(assert (distinct (bvshl y #x0000000000000040) #x0000000000000000))
+(assert (distinct (bvashr #x8000000000000000 #x0000000000000040)
+                 #xffffffffffffffff))
+(check-sat)

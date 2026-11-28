@@ -151,6 +151,24 @@ let lshr a n =
   let n = normalize_shift_amount (view n) (numbits a) in
   make (Z.shift_right_trunc a.value n) a.width
 
+(* SMT-LIB bitvector shifts: a shift amount that is greater than or equal to the
+   bit width is not reduced modulo the width. [bvshl] and [bvlshr] yield zero,
+   while [bvashr] yields zero or all ones depending on the sign bit. *)
+let[@inline] shift_is_oversized a n = Z.geq (view n) (Z.of_int a.width)
+
+let bvshl a n =
+  if shift_is_oversized a n then make Z.zero a.width
+  else make (Z.shift_left a.value (Z.to_int (view n))) a.width
+
+let bvashr a n =
+  if shift_is_oversized a n then
+    make (if msb a then Z.minus_one else Z.zero) a.width
+  else make (Z.shift_right (to_signed a) (Z.to_int (view n))) a.width
+
+let bvlshr a n =
+  if shift_is_oversized a n then make Z.zero a.width
+  else make (Z.shift_right_trunc a.value (Z.to_int (view n))) a.width
+
 let rem a b =
   assert (a.width = b.width);
   if Z.equal b.value Z.zero then raise Division_by_zero;

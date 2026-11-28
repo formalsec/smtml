@@ -131,3 +131,11 @@ Test status tracking:
   $ smtml run --no-strict-status test_set_info_status.smt2
   sat
   smtml: [ERROR] Expected status: unsat, but solver returned sat
+
+Test SMT-LIB bitvector shifts (not reduced modulo the width):
+  $ smtml run test_bv_shifts.smt2
+  unsat
+
+Test SMT-LIB fp.min/fp.max return the non-NaN operand:
+  $ smtml run test_fp_minmax.smt2
+  unsat

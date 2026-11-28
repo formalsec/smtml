@@ -183,6 +183,23 @@ module Binop : sig
     | Regexp_inter  (** Intersection of regular expressions. *)
     | Regexp_diff  (** Difference of regular expressions. *)
     | Mod  (** Modulus *)
+    | Bvshl
+      (** SMT-LIB [bvshl]: left shift that yields zero when the shift amount is
+          greater than or equal to the bit width. *)
+    | Bvashr
+      (** SMT-LIB [bvashr]: arithmetic right shift that yields zero or all ones
+          when the shift amount is greater than or equal to the bit width. *)
+    | Bvlshr
+      (** SMT-LIB [bvlshr]: logical right shift that yields zero when the shift
+          amount is greater than or equal to the bit width. *)
+    | Fp_min
+      (** SMT-LIB [fp.min]: if one operand is NaN, returns the other. The sign
+          of the result is unspecified only when the operands are [+0.0] and
+          [-0.0] (in either order); otherwise it is determined. *)
+    | Fp_max
+      (** SMT-LIB [fp.max]: if one operand is NaN, returns the other. The sign
+          of the result is unspecified only when the operands are [+0.0] and
+          [-0.0] (in either order); otherwise it is determined. *)
   [@@deriving ord]
 
   val hash : t -> int

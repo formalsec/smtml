@@ -845,4 +845,256 @@ module Make (M : Mappings_intf.S_with_fresh) = struct
       ; Alcotest.test_case "test_bitv64_to_bytes" `Quick
           (with_solver test_bitv64_to_bytes)
       ] )
+
+  (* Regression tests for the Wasm/SMT-LIB semantic fixes. *)
+
+  let check_props solver_module f =
+    let module Solver = (val solver_module : Solver_intf.S) in
+    let solver = Solver.create ~params:(Params.default ()) ~logic:QF_BVFP () in
+    let check_unsat name (prop : bool Typed.expr) =
+      Solver.push solver;
+      Solver.add solver [ (Typed.Bool.not prop :> Expr.t) ];
+      assert_unsat ~f:name (Solver.check solver []);
+      Solver.pop solver 1
+    in
+    let check_unsat_under name (guard : bool Typed.expr) (prop : bool Typed.expr)
+        =
+      Solver.push solver;
+      Solver.add solver [ (guard :> Expr.t) ];
+      Solver.push solver;
+      Solver.add solver [ (Typed.Bool.not prop :> Expr.t) ];
+      assert_unsat ~f:name (Solver.check solver []);
+      Solver.pop solver 1;
+      (* The guard must remain satisfiable on its own. *)
+      assert_sat ~f:name (Solver.check solver []);
+      Solver.pop solver 1
+    in
+    f ~check_unsat ~check_unsat_under
+
+  (* #1127: Wasm shifts take the shift amount modulo the bit width. *)
+  let test_wasm_bv_shifts solver_module =
+    let eq = Expr.relop Ty_bool Eq in
+    let imp g c = Expr.binop Ty_bool Or (Expr.unop Ty_bool Not g) c in
+    check_props solver_module (fun ~check_unsat ~check_unsat_under:_ ->
+      let props ty mask_bits width prefix =
+        let mask =
+          Expr.value (Bitv (Bitvector.make (Z.of_int mask_bits) width))
+        in
+        let wv z = Expr.value (Bitv (Bitvector.make z width)) in
+        let x = Expr.symbol (Symbol.make_const ty (prefix ^ "_x")) in
+        let k = Expr.symbol (Symbol.make_const ty (prefix ^ "_k")) in
+        [ ( prefix ^ "_shl"
+          , eq (Expr.binop ty Shl x k)
+              (Expr.binop ty Shl x (Expr.binop ty And k mask)) )
+        ; ( prefix ^ "_shr_s"
+          , eq (Expr.binop ty ShrA x k)
+              (Expr.binop ty ShrA x (Expr.binop ty And k mask)) )
+        ; ( prefix ^ "_shr_u"
+          , eq (Expr.binop ty ShrL x k)
+              (Expr.binop ty ShrL x (Expr.binop ty And k mask)) )
+        ; ( prefix ^ "_shl_width"
+          , imp (eq k (wv (Z.of_int width))) (eq (Expr.binop ty Shl x k) x) )
+        ; ( prefix ^ "_shr_u_width_plus_one"
+          , imp
+              (eq k (wv (Z.of_int (width + 1))))
+              (eq (Expr.binop ty ShrL x k) (Expr.binop ty ShrL x (wv Z.one))) )
+        ]
+      in
+      List.iter
+        (fun (name, prop) -> check_unsat name (Typed.Unsafe.wrap prop))
+        (props (Ty_bitv 32) 31 32 "bv32" @ props (Ty_bitv 64) 63 64 "bv64") )
+
+  (* #1128: Wasm min/max propagate NaN and order -0.0 < +0.0, while the SMT-LIB
+     fp.min/fp.max return the non-NaN operand. *)
+  let test_wasm_fp_min_max solver_module =
+    let open Typed in
+    check_props solver_module (fun ~check_unsat ~check_unsat_under ->
+      let x32 = const Types.float32 "fpmin_x32" in
+      let x64 = const Types.float64 "fpmin_x64" in
+      let nan32 = Float32.of_float Float.nan in
+      let nan64 = Float64.of_float Float.nan in
+      let z32 = Float32.of_float 0. in
+      let nz32 = Float32.of_float (-0.) in
+      let fp_min32t (a : Float32.t) (b : Float32.t) =
+        Typed.Unsafe.wrap
+          (Expr.binop (Ty.Ty_fp 32) Ty.Binop.Fp_min (a :> Expr.t) (b :> Expr.t))
+      in
+      let fp_max64t (a : Float64.t) (b : Float64.t) =
+        Typed.Unsafe.wrap
+          (Expr.binop (Ty.Ty_fp 64) Ty.Binop.Fp_max (a :> Expr.t) (b :> Expr.t))
+      in
+      List.iter
+        (fun (name, prop) -> check_unsat name prop)
+        [ ("min_nan_l", Float32.is_nan (Float32.min nan32 x32))
+        ; ("min_nan_r", Float32.is_nan (Float32.min x32 nan32))
+        ; ("max_nan_l", Float32.is_nan (Float32.max nan32 x32))
+        ; ("max_nan_r", Float32.is_nan (Float32.max x32 nan32))
+        ; ("min_nan_l64", Float64.is_nan (Float64.min nan64 x64))
+        ; ("max_nan_r64", Float64.is_nan (Float64.max x64 nan64))
+        ; ("min_zeros", Float32.is_negative (Float32.min z32 nz32))
+        ; ("max_zeros", Float32.is_positive (Float32.max z32 nz32))
+        ; ("fp_min_nan", Bool.eq (fp_min32t nan32 x32) x32)
+        ; ( "fp_max_nan"
+          , Bool.eq
+              (fp_max64t nan64 (Float64.of_float 2.))
+              (Float64.of_float 2.) )
+        ];
+      (* Guarded symbolic signed-zero behaviour. We cannot use [to_bv] here: in
+         solvers without a native [to_ieee_bv] it is encoded as an uninterpreted
+         function. *)
+      check_unsat_under "min_symbolic_neg_zero"
+        (Bool.and_ (Float32.is_zero x32) (Float32.is_negative x32))
+        (Float32.is_negative (Float32.min z32 x32));
+      check_unsat_under "max_symbolic_neg_zero"
+        (Bool.and_ (Float32.is_zero x32) (Float32.is_negative x32))
+        (Float32.is_positive (Float32.max z32 x32)) )
+
+  (* #1129: copysign must copy the sign bit, including from -0.0. *)
+  let test_wasm_copysign solver_module =
+    let open Typed in
+    check_props solver_module (fun ~check_unsat ~check_unsat_under ->
+      let k32 = const Types.bitv32 "copysign_k32" in
+      let k64 = const Types.bitv64 "copysign_k64" in
+      let y32 = Float32.reinterpret_i32 k32 in
+      let y64 = Float64.reinterpret_i64 k64 in
+      let one32 = Float32.of_float 1. in
+      let neg_one32 = Float32.of_float (-1.) in
+      let one64 = Float64.of_float 1. in
+      let neg_one64 = Float64.of_float (-1.) in
+      (* Sign preservation law, restricted to operands whose sign is observable:
+         SMT-LIB collapses every NaN into a single, signless value, so the law
+         cannot hold on NaN (see the pinned test below). *)
+      check_unsat "copysign_sign_law32"
+        (Bool.or_ (Float32.is_nan y32)
+           (Bool.eq
+              (Float32.is_negative (Float32.copy_sign one32 y32))
+              (Float32.is_negative y32) ) );
+      check_unsat "copysign_sign_law64"
+        (Bool.or_ (Float64.is_nan y64)
+           (Bool.eq
+              (Float64.is_negative (Float64.copy_sign one64 y64))
+              (Float64.is_negative y64) ) );
+      (* The Owi reproducer: [y] constrained to -0.0. *)
+      check_unsat_under "copysign_neg_zero32"
+        (Bitv32.eq k32 (Bitv32.of_int32 0x80000000l))
+        (Bool.eq (Float32.copy_sign one32 y32) neg_one32);
+      check_unsat_under "copysign_neg_zero64"
+        (Bitv64.eq k64 (Bitv64.of_int64 0x8000000000000000L))
+        (Bool.eq (Float64.copy_sign one64 y64) neg_one64);
+      (* Pinned limitation: Wasm copies the sign bit of the NaN, but the SMT-LIB
+         [FloatingPoint] sort has a single NaN, so the encoded result always
+         takes the positive branch. Fixing this requires keeping the sign bit
+         outside the floating-point value. *)
+      check_unsat_under "copysign_nan_positive_branch32" (Float32.is_nan y32)
+        (Bool.not (Float32.is_negative (Float32.copy_sign one32 y32)));
+      check_unsat_under "copysign_nan_positive_branch64" (Float64.is_nan y64)
+        (Bool.not (Float64.is_negative (Float64.copy_sign one64 y64))) )
+
+  (* #1130: saturating truncations must follow the Wasm rules. *)
+  let test_wasm_trunc_sat solver_module =
+    let open Typed in
+    let imp g c = Bool.or_ (Bool.not g) c in
+    check_props solver_module (fun ~check_unsat ~check_unsat_under:_ ->
+      let x32 = const Types.float32 "trunc_x32" in
+      let x64 = const Types.float64 "trunc_x64" in
+      let nan32 = Float32.is_nan x32 in
+      let nan64 = Float64.is_nan x64 in
+      let zero32 = Bitv32.of_int 0 in
+      let zero64 = Bitv64.of_int 0 in
+      let ones32 = Bitv32.of_int32 0xFFFFFFFFl in
+      let ones64 = Bitv64.of_int64 0xFFFFFFFFFFFFFFFFL in
+      let max32 = Bitv32.of_int32 Int32.max_int in
+      let min32 = Bitv32.of_int32 Int32.min_int in
+      let max64 = Bitv64.of_int64 Int64.max_int in
+      let min64 = Bitv64.of_int64 Int64.min_int in
+      let f32 x = Float32.of_float x in
+      let f64 x = Float64.of_float x in
+      let ge32 x y = Float32.le y x in
+      let ge64 x y = Float64.le y x in
+      List.iter
+        (fun (name, prop) -> check_unsat name prop)
+        [ (* NaN maps to zero for all eight variants. *)
+          ( "sat32_s_nan"
+          , imp nan32 (Bitv32.eq (Bitv32.trunc_sat_f32_s x32) zero32) )
+        ; ( "sat32_u_nan"
+          , imp nan32 (Bitv32.eq (Bitv32.trunc_sat_f32_u x32) zero32) )
+        ; ( "sat32_s64_nan"
+          , imp nan64 (Bitv32.eq (Bitv32.trunc_sat_f64_s x64) zero32) )
+        ; ( "sat32_u64_nan"
+          , imp nan64 (Bitv32.eq (Bitv32.trunc_sat_f64_u x64) zero32) )
+        ; ( "sat64_s_nan"
+          , imp nan32 (Bitv64.eq (Bitv64.trunc_sat_f32_s x32) zero64) )
+        ; ( "sat64_u_nan"
+          , imp nan32 (Bitv64.eq (Bitv64.trunc_sat_f32_u x32) zero64) )
+        ; ( "sat64_s64_nan"
+          , imp nan64 (Bitv64.eq (Bitv64.trunc_sat_f64_s x64) zero64) )
+        ; ( "sat64_u64_nan"
+          , imp nan64 (Bitv64.eq (Bitv64.trunc_sat_f64_u x64) zero64) )
+          (* Signed saturation at both bounds, 32- and 64-bit targets. *)
+        ; ( "sat32_s_hi"
+          , imp
+              (ge32 x32 (f32 0x1p31))
+              (Bitv32.eq (Bitv32.trunc_sat_f32_s x32) max32) )
+        ; ( "sat32_s_lo"
+          , imp
+              (Float32.le x32 (f32 (-0x1p31)))
+              (Bitv32.eq (Bitv32.trunc_sat_f32_s x32) min32) )
+        ; ( "sat32_s64_hi"
+          , imp
+              (ge64 x64 (f64 0x1p31))
+              (Bitv32.eq (Bitv32.trunc_sat_f64_s x64) max32) )
+        ; ( "sat32_s64_lo"
+          , imp
+              (Float64.le x64 (f64 (-0x1p31)))
+              (Bitv32.eq (Bitv32.trunc_sat_f64_s x64) min32) )
+        ; ( "sat64_s_hi"
+          , imp
+              (ge32 x32 (f32 0x1p63))
+              (Bitv64.eq (Bitv64.trunc_sat_f32_s x32) max64) )
+        ; ( "sat64_s64_hi"
+          , imp
+              (ge64 x64 (f64 0x1p63))
+              (Bitv64.eq (Bitv64.trunc_sat_f64_s x64) max64) )
+        ; ( "sat64_s64_lo"
+          , imp
+              (Float64.le x64 (f64 (-0x1p63)))
+              (Bitv64.eq (Bitv64.trunc_sat_f64_s x64) min64) )
+          (* Unsigned saturation at both bounds. *)
+        ; ( "sat32_u_hi"
+          , imp
+              (ge32 x32 (f32 0x1p32))
+              (Bitv32.eq (Bitv32.trunc_sat_f32_u x32) ones32) )
+        ; ( "sat32_u_lo"
+          , imp
+              (Float32.le x32 (f32 (-1.)))
+              (Bitv32.eq (Bitv32.trunc_sat_f32_u x32) zero32) )
+        ; ( "sat32_u64_hi"
+          , imp
+              (ge64 x64 (f64 0x1p32))
+              (Bitv32.eq (Bitv32.trunc_sat_f64_u x64) ones32) )
+        ; ( "sat32_u64_lo"
+          , imp
+              (Float64.le x64 (f64 (-0.5)))
+              (Bitv32.eq (Bitv32.trunc_sat_f64_u x64) zero32) )
+        ; ( "sat64_u64_hi"
+          , imp
+              (ge64 x64 (f64 0x1p64))
+              (Bitv64.eq (Bitv64.trunc_sat_f64_u x64) ones64) )
+        ; ( "sat64_u64_lo"
+          , imp
+              (Float64.le x64 (f64 (-1.)))
+              (Bitv64.eq (Bitv64.trunc_sat_f64_u x64) zero64) )
+        ] )
+
+  let test_wasm_semantics =
+    ( "test_wasm_semantics"
+    , [ Alcotest.test_case "test_wasm_bv_shifts" `Quick
+          (with_solver test_wasm_bv_shifts)
+      ; Alcotest.test_case "test_wasm_fp_min_max" `Quick
+          (with_solver test_wasm_fp_min_max)
+      ; Alcotest.test_case "test_wasm_copysign" `Quick
+          (with_solver test_wasm_copysign)
+      ; Alcotest.test_case "test_wasm_trunc_sat" `Quick
+          (with_solver test_wasm_trunc_sat)
+      ] )
 end

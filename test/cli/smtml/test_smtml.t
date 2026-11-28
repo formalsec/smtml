@@ -49,3 +49,7 @@ Test boolean parsing:
   (model
     (x str "abcd"))
 
+
+ Test Wasm operators (trunc_sat and copysign):
+  $ smtml run test_wasm_ops.smtml
+  sat
