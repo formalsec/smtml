@@ -227,6 +227,27 @@ let test_to_int32 () =
   let expected = -1853712862l in
   Alcotest.(check int32) "to_int32" expected actual
 
+let test_bvshifts () =
+  (* Wasm shifts reduce the amount modulo the width, SMT-LIB shifts do not. *)
+  let one32 = make (z 1) 32 in
+  let three2 = make (z 32) 32 in
+  check (bvshl one32 three2) (make Z.zero 32);
+  check (shl one32 three2) one32;
+  check (bvshl one32 (make (z 33) 32)) (make Z.zero 32);
+  check (shl one32 (make (z 33) 32)) (make (z 2) 32);
+  let big = make (Z.of_string "0xffffffff") 32 in
+  check (bvlshr big three2) (make Z.zero 32);
+  check (lshr big three2) big;
+  check (bvlshr big (make (z 33) 32)) (make Z.zero 32);
+  check (lshr big (make (z 33) 32)) (make (Z.of_string "0x7fffffff") 32);
+  let neg = make (Z.of_string "0x80000000") 32 in
+  check (bvashr neg three2) (make (Z.of_string "0xffffffff") 32);
+  check (ashr neg three2) neg;
+  check (bvashr one32 three2) (make Z.zero 32);
+  check (ashr one32 three2) one32;
+  check (bvashr one32 (make (z 33) 32)) (make Z.zero 32);
+  check (ashr one32 (make (z 33) 32)) (make Z.zero 32)
+
 let () =
   Alcotest.run "Bitvector"
     [ ( "bitvector"
@@ -276,5 +297,6 @@ let () =
         ; Alcotest.test_case "test_concat_mixed_sizes" `Quick
             test_concat_mixed_sizes
         ; Alcotest.test_case "test_to_int32" `Quick test_to_int32
+        ; Alcotest.test_case "test_bvshifts" `Quick test_bvshifts
         ] )
     ]

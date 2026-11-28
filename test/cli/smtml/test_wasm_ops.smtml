@@ -1,0 +1,18 @@
+(let-const x f32)
+(let-const y f64)
+(let-const i i32)
+(let-const j i64)
+
+; A NaN must saturate to 0.
+(assert (i32.eq (i32.trunc_sat_f32_s (f32 nan)) (i32 0)))
+(assert (i32.eq (i32.trunc_sat_f64_u (f64 nan)) (i32 0)))
+(assert (i64.eq (i64.trunc_sat_f32_s (f32 nan)) (i64 0)))
+(assert (i64.eq (i64.trunc_sat_f64_u (f64 nan)) (i64 0)))
+; Overflow saturates to the extrema.
+(assert (i32.eq (i32.trunc_sat_f32_s (f32 inf)) (i32 2147483647)))
+(assert (i32.eq (i32.trunc_sat_f32_u (f32 inf)) (i32 -1)))
+(assert (i32.eq (i32.trunc_sat_f32_s (f32 -inf)) (i32 -2147483648)))
+(assert (i32.eq (i32.trunc_sat_f32_u (f32 -0.5)) (i32 0)))
+; copysign must copy the sign of -0.
+(assert (f32.eq (f32.copysign (f32 1.0) (f32 -0.0)) (f32 -1.0)))
+(check-sat)

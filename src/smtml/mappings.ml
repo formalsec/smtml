@@ -430,7 +430,15 @@ module Make (M_with_make : M_with_make) : S_with_fresh = struct
             Fmt.failwith {|%s: Unsupported %s operator "%a"|} __MODULE__
               __FUNCTION__ Unop.pp op
 
-        let binop op t1 t2 =
+        (* Shifts in Wasm (and in [Eval]) reduce the shift amount modulo the bit
+           width, unlike the SMT-LIB [bvshl]/[bvashr]/[bvlshr] which saturate. *)
+        let normalize_shift bitwidth n =
+          if bitwidth land (bitwidth - 1) = 0 then
+            Bitv.logand n
+              (v @@ Bitvector.make (Z.of_int (bitwidth - 1)) bitwidth)
+          else Bitv.rem_u n (v @@ Bitvector.make (Z.of_int bitwidth) bitwidth)
+
+        let binop bitwidth op t1 t2 =
           match op with
           | Binop.Add -> Bitv.add t1 t2
           | Sub -> Bitv.sub t1 t2
@@ -440,12 +448,15 @@ module Make (M_with_make : M_with_make) : S_with_fresh = struct
           | And -> Bitv.logand t1 t2
           | Xor -> Bitv.logxor t1 t2
           | Or -> Bitv.logor t1 t2
-          | Shl -> Bitv.shl t1 t2
-          | ShrA -> Bitv.ashr t1 t2
-          | ShrL -> Bitv.lshr t1 t2
+          | Shl -> Bitv.shl t1 (normalize_shift bitwidth t2)
+          | ShrA -> Bitv.ashr t1 (normalize_shift bitwidth t2)
+          | ShrL -> Bitv.lshr t1 (normalize_shift bitwidth t2)
           | Rem -> Bitv.rem t1 t2
           | RemU -> Bitv.rem_u t1 t2
           | Mod -> Bitv.smod t1 t2
+          | Bvshl -> Bitv.shl t1 t2
+          | Bvashr -> Bitv.ashr t1 t2
+          | Bvlshr -> Bitv.lshr t1 t2
           | Ext_rotl -> Bitv.ext_rotate_left t1 t2
           | Ext_rotr -> Bitv.ext_rotate_right t1 t2
           | op ->
@@ -477,15 +488,59 @@ module Make (M_with_make : M_with_make) : S_with_fresh = struct
                 bitwidth
             end
 
+        (* Saturating truncation cannot be expressed through
+           [fp.to_sbv]/[fp.to_ubv] alone: SMT-LIB leaves them unspecified for
+           NaN and for values out of range. Every bound used below is a power of
+           two, hence exactly representable in both binary32 and binary64. *)
+        let trunc_sat_s bitwidth ~eb ~sb e =
+          let zero = v @@ Bitvector.make Z.zero bitwidth in
+          let min_bv =
+            v
+            @@ Bitvector.make
+                 (Z.neg (Z.shift_left Z.one (bitwidth - 1)))
+                 bitwidth
+          in
+          let max_bv =
+            v
+            @@ Bitvector.make
+                 (Z.pred (Z.shift_left Z.one (bitwidth - 1)))
+                 bitwidth
+          in
+          let bound = 2. ** float_of_int (bitwidth - 1) in
+          let min_fp = Float.v (-.bound) eb sb in
+          let upper_fp = Float.v bound eb sb in
+          M.ite (Float.is_nan e) zero
+            (M.ite (Float.le e min_fp) min_bv
+               (M.ite (Float.ge e upper_fp) max_bv
+                  (Float.to_sbv bitwidth ~rm:Float.Rounding_mode.rtz e) ) )
+
+        let trunc_sat_u bitwidth ~eb ~sb e =
+          let zero = v @@ Bitvector.make Z.zero bitwidth in
+          let max_bv =
+            v @@ Bitvector.make (Z.pred (Z.shift_left Z.one bitwidth)) bitwidth
+          in
+          let zero_fp = Float.v 0.0 eb sb in
+          let upper_fp = Float.v (2. ** float_of_int bitwidth) eb sb in
+          (* [not (e > +0.0)] covers NaN, -oo, every negative value, and ±0.0. *)
+          M.ite
+            (M.not_ (Float.gt e zero_fp))
+            zero
+            (M.ite (Float.ge e upper_fp) max_bv
+               (Float.to_ubv bitwidth ~rm:Float.Rounding_mode.rtz e) )
+
         let cvtop bitwidth op e =
           match op with
           | Cvtop.WrapI64 -> Bitv.extract e ~high:(bitwidth - 1) ~low:0
           | Sign_extend n -> Bitv.sign_extend n e
           | Zero_extend n -> Bitv.zero_extend n e
-          | TruncSF32 | TruncSF64 | Trunc_sat_f32_s | Trunc_sat_f64_s ->
+          | TruncSF32 | TruncSF64 ->
             Float.to_sbv bitwidth ~rm:Float.Rounding_mode.rtz e
-          | TruncUF32 | TruncUF64 | Trunc_sat_f32_u | Trunc_sat_f64_u ->
+          | TruncUF32 | TruncUF64 ->
             Float.to_ubv bitwidth ~rm:Float.Rounding_mode.rtz e
+          | Trunc_sat_f32_s -> trunc_sat_s bitwidth ~eb:8 ~sb:24 e
+          | Trunc_sat_f64_s -> trunc_sat_s bitwidth ~eb:11 ~sb:53 e
+          | Trunc_sat_f32_u -> trunc_sat_u bitwidth ~eb:8 ~sb:24 e
+          | Trunc_sat_f64_u -> trunc_sat_u bitwidth ~eb:11 ~sb:53 e
           | Reinterpret_float -> to_ieee_bv bitwidth e
           | ToBool -> M.distinct [ e; v @@ Bitvector.make Z.zero bitwidth ]
           | OfBool ->
@@ -504,7 +559,7 @@ module Make (M_with_make : M_with_make) : S_with_fresh = struct
 
         val sb : int
 
-        val zero : unit -> M.term
+        val nan : unit -> M.term
 
         val v : elt -> M.term
         (* TODO: *)
@@ -542,12 +597,37 @@ module Make (M_with_make : M_with_make) : S_with_fresh = struct
           | Sub -> Float.sub ~rm:Float.Rounding_mode.rne e1 e2
           | Mul -> Float.mul ~rm:Float.Rounding_mode.rne e1 e2
           | Div -> Float.div ~rm:Float.Rounding_mode.rne e1 e2
-          | Min -> Float.min e1 e2
-          | Max -> Float.max e1 e2
+          (* SMT-LIB [fp.min]/[fp.max]: NaN operands are ignored and the sign of
+             a zero result is left unspecified. *)
+          | Fp_min -> Float.min e1 e2
+          | Fp_max -> Float.max e1 e2
+          (* Wasm / IEEE 754-2019 [minimum]/[maximum]: propagate NaN and order
+             [-0.0 < +0.0]. *)
+          | Min ->
+            M.ite
+              (M.or_ (Float.is_nan e1) (Float.is_nan e2))
+              (F.nan ())
+              (M.ite
+                 (M.and_ (Float.is_zero e1) (Float.is_zero e2))
+                 (M.ite (Float.is_negative e1) e1 e2)
+                 (Float.min e1 e2) )
+          | Max ->
+            M.ite
+              (M.or_ (Float.is_nan e1) (Float.is_nan e2))
+              (F.nan ())
+              (M.ite
+                 (M.and_ (Float.is_zero e1) (Float.is_zero e2))
+                 (M.ite (Float.is_positive e1) e1 e2)
+                 (Float.max e1 e2) )
           | Rem -> Float.rem e1 e2
           | Copysign ->
+            (* The sign is taken from [is_negative], the only sign information
+               observable on an SMT-LIB floating-point value. NaN payloads are
+               collapsed by the [FloatingPoint] sort, so the sign of a NaN
+               operand is not recoverable and the positive branch is always
+               taken, unlike Wasm which copies the NaN's sign bit. *)
             let abs_float = Float.abs e1 in
-            M.ite (Float.ge e2 (F.zero ())) abs_float (Float.neg abs_float)
+            M.ite (Float.is_negative e2) (Float.neg abs_float) abs_float
           | _ ->
             Fmt.failwith {|%s: Unsupported %s operator "%a"|} __MODULE__
               __FUNCTION__ Binop.pp op
@@ -595,7 +675,7 @@ module Make (M_with_make : M_with_make) : S_with_fresh = struct
 
         let v f = M.Float.v (Int32.float_of_bits f) eb sb
 
-        let zero () = v (Int32.bits_of_float 0.0)
+        let nan () = v (Int32.bits_of_float Float.nan)
 
         (* TODO: *)
         (* let to_string = *)
@@ -613,7 +693,7 @@ module Make (M_with_make : M_with_make) : S_with_fresh = struct
 
         let v f = M.Float.v (Int64.float_of_bits f) eb sb
 
-        let zero () = v (Int64.bits_of_float 0.0)
+        let nan () = v (Int64.bits_of_float Float.nan)
 
         (* TODO: *)
         (* let to_string = *)
@@ -712,7 +792,7 @@ module Make (M_with_make : M_with_make) : S_with_fresh = struct
           | Ty_bool -> Bool_impl.binop op t1 t2
           | Ty_str -> String_impl.binop op t1 t2
           | Ty_regexp -> Regexp_impl.binop op t1 t2
-          | Ty_bitv _bitwidth -> Bitv_impl.binop op t1 t2
+          | Ty_bitv bitwidth -> Bitv_impl.binop bitwidth op t1 t2
           | Ty_fp 32 -> Float32_impl.binop op t1 t2
           | Ty_fp 64 -> Float64_impl.binop op t1 t2
           | Ty_fp _ | Ty_list | Ty_app | Ty_array _ | Ty_unit | Ty_none

@@ -6,4 +6,5 @@
   test_lia.smtml
   test_lra.smtml
   test_qf_fp.smtml
-  test_qf_s.smtml))
+  test_qf_s.smtml
+  test_wasm_ops.smtml))

@@ -21,4 +21,5 @@ let () =
     ; Cvc5_solv.test_regexp
     ; Cvc5_solv.test_extract
     ; Cvc5_solv.test_typed_api_consistency
+    ; Cvc5_solv.test_wasm_semantics
     ]

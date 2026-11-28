@@ -34,4 +34,5 @@ let () =
     ; Z3_bindings.test_adt
     ; Z3_solv.test_extract
     ; Z3_solv.test_typed_api_consistency
+    ; Z3_solv.test_wasm_semantics
     ]

@@ -73,6 +73,14 @@ let of_binop (binop : Ty.Binop.t) : Feature_map.feat =
   | Regexp_inter -> Regexp_inter
   | Regexp_diff -> Regexp_diff
   | Mod -> Mod
+  (* SMT-LIB aliases for the same surface-level operations. Keeping a single
+     feature per operation preserves the compatibility of the pre-trained
+     SMTZilla model. *)
+  | Bvshl -> Shl
+  | Bvashr -> ShrA
+  | Bvlshr -> ShrL
+  | Fp_min -> Min
+  | Fp_max -> Max
 
 let of_triop (triop : Ty.Triop.t) : Feature_map.feat =
   match triop with

@@ -595,6 +595,9 @@ module Bitv = struct
     | Shl -> to_bitv (Bitvector.shl bv1 bv2)
     | ShrL -> to_bitv (Bitvector.lshr bv1 bv2)
     | ShrA -> to_bitv (Bitvector.ashr bv1 bv2)
+    | Bvshl -> to_bitv (Bitvector.bvshl bv1 bv2)
+    | Bvlshr -> to_bitv (Bitvector.bvlshr bv1 bv2)
+    | Bvashr -> to_bitv (Bitvector.bvashr bv1 bv2)
     | Ext_rotl -> to_bitv (Bitvector.rotate_left bv1 bv2)
     | Ext_rotr -> to_bitv (Bitvector.rotate_right bv1 bv2)
     | _ -> eval_error (`Unsupported_operator (`Binop op, Ty_bitv 0))
@@ -648,9 +651,11 @@ module F32 = struct
       | _ -> Value.False
       end
     | Is_negative ->
-      if Float.compare f Float.zero < 0 then Value.True else Value.False
+      (* [fp.isNegative] is [false] for NaN and [+0.0]. *)
+      to_bool ((not (Float.is_nan f)) && Float.sign_bit f)
     | Is_positive ->
-      if Float.compare f Float.zero >= 0 then Value.True else Value.False
+      (* [fp.isPositive] is [false] for NaN and [-0.0]. *)
+      to_bool ((not (Float.is_nan f)) && not (Float.sign_bit f))
     | Is_infinite -> if Float.is_infinite f then Value.True else Value.False
     | Is_zero ->
       begin match Float.classify_float f with
@@ -665,7 +670,7 @@ module F32 = struct
 
   let[@inline] binop (op : Ty.Binop.t) (v1 : Value.t) (v2 : Value.t) : Value.t =
     let a = Int32.float_of_bits @@ of_fp32 1 (`Binop op) v1 in
-    let b = Int32.float_of_bits @@ of_fp32 1 (`Binop op) v2 in
+    let b = Int32.float_of_bits @@ of_fp32 2 (`Binop op) v2 in
     match op with
     | Add -> fp32_of_float @@ Float.add a b
     | Sub -> fp32_of_float @@ Float.sub a b
@@ -674,9 +679,17 @@ module F32 = struct
     | Rem -> fp32_of_float @@ Float.rem a b
     | Min -> fp32_of_float @@ Float.min a b
     | Max -> fp32_of_float @@ Float.max a b
+    | Fp_min ->
+      if Float.is_nan a then v2
+      else if Float.is_nan b then v1
+      else fp32_of_float @@ Float.min a b
+    | Fp_max ->
+      if Float.is_nan a then v2
+      else if Float.is_nan b then v1
+      else fp32_of_float @@ Float.max a b
     | Copysign ->
       let a = of_fp32 1 (`Binop op) v1 in
-      let b = of_fp32 1 (`Binop op) v2 in
+      let b = of_fp32 2 (`Binop op) v2 in
       to_fp32 (copy_sign a b)
     | _ -> eval_error (`Unsupported_operator (`Binop op, Ty_fp 32))
 
@@ -708,7 +721,29 @@ module F64 = struct
     | Floor -> fp64_of_float @@ Float.floor f
     | Trunc -> fp64_of_float @@ Float.trunc f
     | Is_nan -> if Float.is_nan f then Value.True else Value.False
-    | _ -> Fmt.failwith {|unop: Unsupported f32 operator "%a"|} Ty.Unop.pp op
+    | Is_normal ->
+      begin match Float.classify_float f with
+      | Float.FP_normal -> Value.True
+      | _ -> Value.False
+      end
+    | Is_subnormal ->
+      begin match Float.classify_float f with
+      | Float.FP_subnormal -> Value.True
+      | _ -> Value.False
+      end
+    | Is_negative ->
+      (* [fp.isNegative] is [false] for NaN and [+0.0]. *)
+      to_bool ((not (Float.is_nan f)) && Float.sign_bit f)
+    | Is_positive ->
+      (* [fp.isPositive] is [false] for NaN and [-0.0]. *)
+      to_bool ((not (Float.is_nan f)) && not (Float.sign_bit f))
+    | Is_infinite -> if Float.is_infinite f then Value.True else Value.False
+    | Is_zero ->
+      begin match Float.classify_float f with
+      | Float.FP_zero -> Value.True
+      | _ -> Value.False
+      end
+    | _ -> eval_error (`Unsupported_operator (`Unop op, Ty_fp 64))
 
   let copy_sign x y = Int64.logor (abs x) (Int64.logand y Int64.min_int)
 
@@ -723,6 +758,14 @@ module F64 = struct
     | Rem -> fp64_of_float @@ Float.rem a b
     | Min -> fp64_of_float @@ Float.min a b
     | Max -> fp64_of_float @@ Float.max a b
+    | Fp_min ->
+      if Float.is_nan a then v2
+      else if Float.is_nan b then v1
+      else fp64_of_float @@ Float.min a b
+    | Fp_max ->
+      if Float.is_nan a then v2
+      else if Float.is_nan b then v1
+      else fp64_of_float @@ Float.max a b
     | Copysign ->
       let a = of_fp64 1 (`Binop op) v1 in
       let b = of_fp64 2 (`Binop op) v2 in
@@ -741,73 +784,70 @@ module F64 = struct
 end
 
 module I32CvtOp = struct
+  (* Wasm semantics: [trunc] traps on NaN and out-of-range values, while
+     [trunc_sat] maps NaN and out-of-range values to the closest representable
+     integer. Bounds are checked on the [float] value, not on the raw bits. *)
+
   let trunc_f32_s (x : int32) =
-    if Int32.Infix.(x <> x) then eval_error `Conversion_to_integer
-    else
-      let xf = Int32.float_of_bits x in
-      if
-        Float.Infix.(
-          xf >= -.Int32.(to_float min_int) || xf < Int32.(to_float min_int) )
-      then eval_error `Integer_overflow
-      else Int32.of_float xf
+    let xf = Int32.float_of_bits x in
+    if Float.is_nan xf then eval_error `Conversion_to_integer
+    else if
+      Float.Infix.(
+        xf >= -.Int32.(to_float min_int) || xf < Int32.(to_float min_int) )
+    then eval_error `Integer_overflow
+    else Int32.of_float xf
 
   let trunc_f32_u (x : int32) =
-    if Int32.Infix.(x <> x) then eval_error `Conversion_to_integer
-    else
-      let xf = Int32.float_of_bits x in
-      if Float.Infix.(xf >= -.Int32.(to_float min_int) *. 2.0 || xf <= -1.0)
-      then eval_error `Integer_overflow
-      else Int32.of_float xf
+    let xf = Int32.float_of_bits x in
+    if Float.is_nan xf then eval_error `Conversion_to_integer
+    else if Float.Infix.(xf >= -.Int32.(to_float min_int) *. 2.0 || xf <= -1.0)
+    then eval_error `Integer_overflow
+    else Int64.to_int32 (Int64.of_float xf)
 
   let trunc_f64_s (x : int64) =
-    if Int64.Infix.(x <> x) then eval_error `Conversion_to_integer
-    else
-      let xf = Int64.float_of_bits x in
-      if
-        Float.Infix.(
-          xf >= -.Int64.(to_float min_int) || xf < Int64.(to_float min_int) )
-      then eval_error `Integer_overflow
-      else Int32.of_float xf
+    let xf = Int64.float_of_bits x in
+    if Float.is_nan xf then eval_error `Conversion_to_integer
+    else if
+      Float.Infix.(
+        xf >= -.Int32.(to_float min_int)
+        || xf <= Int32.(to_float min_int) -. 1.0 )
+    then eval_error `Integer_overflow
+    else Int32.of_float xf
 
   let trunc_f64_u (x : int64) =
-    if Int64.Infix.(x <> x) then eval_error `Conversion_to_integer
-    else
-      let xf = Int64.float_of_bits x in
-      if Float.Infix.(xf >= -.Int64.(to_float min_int) *. 2.0 || xf <= -1.0)
-      then eval_error `Integer_overflow
-      else Int32.of_float xf
+    let xf = Int64.float_of_bits x in
+    if Float.is_nan xf then eval_error `Conversion_to_integer
+    else if Float.Infix.(xf >= -.Int32.(to_float min_int) *. 2.0 || xf <= -1.0)
+    then eval_error `Integer_overflow
+    else Int64.to_int32 (Int64.of_float xf)
 
-  let trunc_sat_f32_s x =
-    if Int32.Infix.(x <> x) then 0l
-    else
-      let xf = Int32.float_of_bits x in
-      if Float.Infix.(xf < Int32.(to_float min_int)) then Int32.min_int
-      else if Float.Infix.(xf >= -.Int32.(to_float min_int)) then Int32.max_int
-      else Int32.of_float xf
+  let trunc_sat_f32_s (x : int32) =
+    let xf = Int32.float_of_bits x in
+    if Float.is_nan xf then 0l
+    else if Float.Infix.(xf < Int32.(to_float min_int)) then Int32.min_int
+    else if Float.Infix.(xf >= -.Int32.(to_float min_int)) then Int32.max_int
+    else Int32.of_float xf
 
-  let trunc_sat_f32_u x =
-    if Int32.Infix.(x <> x) then 0l
-    else
-      let xf = Int32.float_of_bits x in
-      if Float.Infix.(xf <= -1.0) then 0l
-      else if Float.Infix.(xf >= -.Int32.(to_float min_int) *. 2.0) then -1l
-      else Int32.of_float xf
+  let trunc_sat_f32_u (x : int32) =
+    let xf = Int32.float_of_bits x in
+    if Float.is_nan xf then 0l
+    else if Float.Infix.(xf <= -1.0) then 0l
+    else if Float.Infix.(xf >= -.Int32.(to_float min_int) *. 2.0) then -1l
+    else Int64.to_int32 (Int64.of_float xf)
 
-  let trunc_sat_f64_s x =
-    if Int64.Infix.(x <> x) then 0l
-    else
-      let xf = Int64.float_of_bits x in
-      if Float.Infix.(xf < Int64.(to_float min_int)) then Int32.min_int
-      else if Float.Infix.(xf >= -.Int64.(to_float min_int)) then Int32.max_int
-      else Int32.of_float xf
+  let trunc_sat_f64_s (x : int64) =
+    let xf = Int64.float_of_bits x in
+    if Float.is_nan xf then 0l
+    else if Float.Infix.(xf <= Int32.(to_float min_int)) then Int32.min_int
+    else if Float.Infix.(xf >= -.Int32.(to_float min_int)) then Int32.max_int
+    else Int32.of_float xf
 
-  let trunc_sat_f64_u x =
-    if Int64.Infix.(x <> x) then 0l
-    else
-      let xf = Int64.float_of_bits x in
-      if Float.Infix.(xf <= -1.0) then 0l
-      else if Float.Infix.(xf >= -.Int64.(to_float min_int) *. 2.0) then -1l
-      else Int32.of_float xf
+  let trunc_sat_f64_u (x : int64) =
+    let xf = Int64.float_of_bits x in
+    if Float.is_nan xf then 0l
+    else if Float.Infix.(xf <= -1.0) then 0l
+    else if Float.Infix.(xf >= -.Int32.(to_float min_int) *. 2.0) then -1l
+    else Int64.to_int32 (Int64.of_float xf)
 
   let cvtop op v =
     let op' = `Cvtop op in
@@ -839,80 +879,72 @@ module I64CvtOp = struct
     Int64.(logand (of_int32 x) 0x0000_0000_ffff_ffffL)
 
   let trunc_f32_s (x : int32) =
-    if Int32.Infix.(x <> x) then eval_error `Conversion_to_integer
-    else
-      let xf = Int32.float_of_bits x in
-      if
-        Float.Infix.(
-          xf >= -.Int64.(to_float min_int) || xf < Int64.(to_float min_int) )
-      then eval_error `Integer_overflow
-      else Int64.of_float xf
+    let xf = Int32.float_of_bits x in
+    if Float.is_nan xf then eval_error `Conversion_to_integer
+    else if
+      Float.Infix.(
+        xf >= -.Int64.(to_float min_int) || xf < Int64.(to_float min_int) )
+    then eval_error `Integer_overflow
+    else Int64.of_float xf
 
   let trunc_f32_u (x : int32) =
-    if Int32.Infix.(x <> x) then eval_error `Conversion_to_integer
-    else
-      let xf = Int32.float_of_bits x in
-      if Float.Infix.(xf >= -.Int64.(to_float min_int) *. 2.0 || xf <= -1.0)
-      then eval_error `Integer_overflow
-      else if Float.Infix.(xf >= -.Int64.(to_float min_int)) then
-        Int64.(logxor (of_float (xf -. 0x1p63)) min_int)
-      else Int64.of_float xf
+    let xf = Int32.float_of_bits x in
+    if Float.is_nan xf then eval_error `Conversion_to_integer
+    else if Float.Infix.(xf >= -.Int64.(to_float min_int) *. 2.0 || xf <= -1.0)
+    then eval_error `Integer_overflow
+    else if Float.Infix.(xf >= -.Int64.(to_float min_int)) then
+      Int64.(logxor (of_float (xf -. 0x1p63)) min_int)
+    else Int64.of_float xf
 
   let trunc_f64_s (x : int64) =
-    if Int64.Infix.(x <> x) then eval_error `Conversion_to_integer
-    else
-      let xf = Int64.float_of_bits x in
-      if
-        Float.Infix.(
-          xf >= -.Int64.(to_float min_int) || xf < Int64.(to_float min_int) )
-      then eval_error `Integer_overflow
-      else Int64.of_float xf
+    let xf = Int64.float_of_bits x in
+    if Float.is_nan xf then eval_error `Conversion_to_integer
+    else if
+      Float.Infix.(
+        xf >= -.Int64.(to_float min_int) || xf < Int64.(to_float min_int) )
+    then eval_error `Integer_overflow
+    else Int64.of_float xf
 
   let trunc_f64_u (x : int64) =
-    if Int64.Infix.(x <> x) then eval_error `Conversion_to_integer
-    else
-      let xf = Int64.float_of_bits x in
-      if Float.Infix.(xf >= -.Int64.(to_float min_int) *. 2.0 || xf <= -1.0)
-      then eval_error `Integer_overflow
-      else if Float.Infix.(xf >= -.Int64.(to_float min_int)) then
-        Int64.(logxor (of_float (xf -. 0x1p63)) min_int)
-      else Int64.of_float xf
+    let xf = Int64.float_of_bits x in
+    if Float.is_nan xf then eval_error `Conversion_to_integer
+    else if Float.Infix.(xf >= -.Int64.(to_float min_int) *. 2.0 || xf <= -1.0)
+    then eval_error `Integer_overflow
+    else if Float.Infix.(xf >= -.Int64.(to_float min_int)) then
+      Int64.(logxor (of_float (xf -. 0x1p63)) min_int)
+    else Int64.of_float xf
 
   let trunc_sat_f32_s (x : int32) =
-    if Int32.Infix.(x <> x) then 0L
-    else
-      let xf = Int32.float_of_bits x in
-      if Float.Infix.(xf < Int64.(to_float min_int)) then Int64.min_int
-      else if Float.Infix.(xf >= -.Int64.(to_float min_int)) then Int64.max_int
-      else Int64.of_float xf
+    let xf = Int32.float_of_bits x in
+    if Float.is_nan xf then 0L
+    else if Float.Infix.(xf < Int64.(to_float min_int)) then Int64.min_int
+    else if Float.Infix.(xf >= -.Int64.(to_float min_int)) then Int64.max_int
+    else Int64.of_float xf
 
   let trunc_sat_f32_u (x : int32) =
-    if Int32.Infix.(x <> x) then 0L
-    else
-      let xf = Int32.float_of_bits x in
-      if Float.Infix.(xf <= -1.0) then 0L
-      else if Float.Infix.(xf >= -.Int64.(to_float min_int) *. 2.0) then -1L
-      else if Float.Infix.(xf >= -.Int64.(to_float min_int)) then
-        Int64.(logxor (of_float (xf -. 0x1p63)) min_int)
-      else Int64.of_float xf
+    let xf = Int32.float_of_bits x in
+    if Float.is_nan xf then 0L
+    else if Float.Infix.(xf <= -1.0) then 0L
+    else if Float.Infix.(xf >= -.Int64.(to_float min_int) *. 2.0) then -1L
+    else if Float.Infix.(xf >= -.Int64.(to_float min_int)) then
+      Int64.(logxor (of_float (xf -. 0x1p63)) min_int)
+    else Int64.of_float xf
 
   let trunc_sat_f64_s (x : int64) =
-    if Int64.Infix.(x <> x) then 0L
-    else
-      let xf = Int64.float_of_bits x in
-      if Float.Infix.(xf < Int64.(to_float min_int)) then Int64.min_int
-      else if Float.Infix.(xf >= -.Int64.(to_float min_int)) then Int64.max_int
-      else Int64.of_float xf
+    let xf = Int64.float_of_bits x in
+    if Float.is_nan xf then 0L
+    else if Float.Infix.(xf <= Int64.(to_float min_int)) then Int64.min_int
+    else if Float.Infix.(xf >= -.Int64.(to_float min_int)) then Int64.max_int
+    else Int64.of_float xf
 
   let trunc_sat_f64_u (x : int64) =
-    if Int64.Infix.(x <> x) then 0L
-    else
-      let xf = Int64.float_of_bits x in
-      if Float.Infix.(xf <= -1.0) then 0L
-      else if Float.Infix.(xf >= -.Int64.(to_float min_int) *. 2.0) then -1L
-      else if Float.Infix.(xf >= -.Int64.(to_float min_int)) then
-        Int64.(logxor (of_float (xf -. 0x1p63)) min_int)
-      else Int64.of_float xf
+    let xf = Int64.float_of_bits x in
+    if Float.is_nan xf then 0L
+    else if Float.Infix.(xf <= -1.0) then 0L
+    else if Float.Infix.(xf >= -.Int64.(to_float min_int) *. 2.0) then -1L
+    else if Float.Infix.(xf >= -.Int64.(to_float min_int)) then
+      Int64.(logxor (of_float (xf -. 0x1p63)) min_int)
+    else Int64.of_float xf
 
   let cvtop (op : Ty.Cvtop.t) (v : Value.t) : Value.t =
     let op' = `Cvtop op in

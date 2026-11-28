@@ -237,9 +237,9 @@ module Term = struct
       | "bvudiv", [ a; b ] -> Expr.raw_binop Ty_none DivU a b
       | "bvurem", [ a; b ] -> Expr.raw_binop Ty_none RemU a b
       | "bvsmod", [ a; b ] -> Expr.raw_binop Ty_none Mod a b
-      | "bvshl", [ a; b ] -> Expr.raw_binop Ty_none Shl a b
-      | "bvlshr", [ a; b ] -> Expr.raw_binop Ty_none ShrL a b
-      | "bvashr", [ a; b ] -> Expr.raw_binop Ty_none ShrA a b
+      | "bvshl", [ a; b ] -> Expr.raw_binop Ty_none Bvshl a b
+      | "bvlshr", [ a; b ] -> Expr.raw_binop Ty_none Bvlshr a b
+      | "bvashr", [ a; b ] -> Expr.raw_binop Ty_none Bvashr a b
       | "bvslt", [ a; b ] -> Expr.raw_relop Ty_none Lt a b
       | "bvult", [ a; b ] -> Expr.raw_relop Ty_none LtU a b
       | "bvsle", [ a; b ] -> Expr.raw_relop Ty_none Le a b
@@ -290,8 +290,8 @@ module Term = struct
           Expr.raw_unop Ty_none Trunc a
         | _ -> Expr.app symbol args
         end
-      | "fp.min", [ a; b ] -> Expr.raw_binop Ty_none Min a b
-      | "fp.max", [ a; b ] -> Expr.raw_binop Ty_none Max a b
+      | "fp.min", [ a; b ] -> Expr.raw_binop Ty_none Fp_min a b
+      | "fp.max", [ a; b ] -> Expr.raw_binop Ty_none Fp_max a b
       | "fp.leq", [ a; b ] -> Expr.raw_relop Ty_none Le a b
       | "fp.lt", [ a; b ] -> Expr.raw_relop Ty_none Lt a b
       | "fp.geq", [ a; b ] -> Expr.raw_relop Ty_none Le b a

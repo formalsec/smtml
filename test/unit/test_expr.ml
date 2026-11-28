@@ -1013,11 +1013,89 @@ let test_return_type =
   ; Alcotest.test_case "test_return_type_unary" `Quick test_return_type_unary
   ]
 
+let test_binop_fp_min_max () =
+  let open Infix in
+  let ty = Ty.Ty_fp 32 in
+  (* SMT-LIB [fp.min]/[fp.max] ignore a single NaN operand. *)
+  check (Expr.binop ty Fp_min (float32 Float.nan) (float32 1.)) (float32 1.);
+  check (Expr.binop ty Fp_max (float32 1.) (float32 Float.nan)) (float32 1.);
+  (* Wasm [min]/[max] propagate NaN and order [-0.0 < +0.0]. *)
+  check (Expr.binop ty Min (float32 Float.nan) (float32 1.)) (float32 Float.nan);
+  check (Expr.binop ty Max (float32 1.) (float32 Float.nan)) (float32 Float.nan);
+  check (Expr.binop ty Min (float32 0.) (float32 (-0.))) (float32 (-0.));
+  check (Expr.binop ty Max (float32 (-0.)) (float32 0.)) (float32 0.);
+  (* The sign of a zero produced by [fp.min]/[fp.max] is unspecified in
+     SMT-LIB, so such an expression must not be folded to a constant. *)
+  let lhs = Expr.binop ty Fp_min (float32 0.) (float32 (-0.)) in
+  ( match lhs.node with
+  | Binop _ -> ()
+  | _ -> Alcotest.fail "fp.min(+0., -0.) must stay symbolic" );
+  let rhs = Expr.binop ty Fp_max (float32 0.) (float32 (-0.)) in
+  match rhs.node with
+  | Binop _ -> ()
+  | _ -> Alcotest.fail "fp.max(+0., -0.) must stay symbolic"
+
+let test_binop_bvshifts () =
+  let open Infix in
+  let ty = Ty.Ty_bitv 32 in
+  check (Expr.binop ty Bvshl (int32 1l) (int32 32l)) (int32 0l);
+  check (Expr.binop ty Shl (int32 1l) (int32 32l)) (int32 1l);
+  check (Expr.binop ty Bvshl (int32 1l) (int32 33l)) (int32 0l);
+  check (Expr.binop ty Shl (int32 1l) (int32 33l)) (int32 2l);
+  check (Expr.binop ty Bvashr (int32 Int32.min_int) (int32 32l)) (int32 (-1l));
+  check
+    (Expr.binop ty ShrA (int32 Int32.min_int) (int32 32l))
+    (int32 Int32.min_int);
+  check (Expr.binop ty Bvlshr (int32 Int32.min_int) (int32 33l)) (int32 0l);
+  check
+    (Expr.binop ty ShrL (int32 Int32.min_int) (int32 33l))
+    (int32 0x40000000l)
+
+let test_binop_wasm_smtlib =
+  [ Alcotest.test_case "test_binop_fp_min_max" `Quick test_binop_fp_min_max
+  ; Alcotest.test_case "test_binop_bvshifts" `Quick test_binop_bvshifts
+  ]
+
+let test_printer_wasm_ops () =
+  let roundtrip name e =
+    let serialized = Fmt.str "%a" Expr.Printer.pp_expr e in
+    match Parse.Smtml.Expr.from_string serialized with
+    | Ok parsed -> check e parsed
+    | Error (`Msg msg) ->
+      Alcotest.failf "%s: cannot parse %S: %s" name serialized msg
+  in
+  let b32 = Ty.Ty_bitv 32 in
+  let b64 = Ty.Ty_bitv 64 in
+  let f32 = Ty.Ty_fp 32 in
+  let f64 = Ty.Ty_fp 64 in
+  let sym ty name = Expr.symbol (Symbol.make_const ty name) in
+  let c32 n = Expr.value (Bitv (Bitvector.make (Z.of_int n) 32)) in
+  let c64 n = Expr.value (Bitv (Bitvector.make (Z.of_int n) 64)) in
+  let x32 = sym b32 "x32" in
+  let y32 = sym b32 "y32" in
+  let x64 = sym b64 "x64" in
+  let y64 = sym b64 "y64" in
+  let fx = sym f32 "fx" in
+  let fy = sym f32 "fy" in
+  let gx = sym f64 "gx" in
+  let gy = sym f64 "gy" in
+  (* A shift amount larger than the width must keep its SMT-LIB meaning after a
+     round-trip; it must not be printed as the Wasm-flavoured [i32.shl]. *)
+  roundtrip "bvshl" (Expr.binop b32 Bvshl x32 (c32 33));
+  roundtrip "bvlshr" (Expr.binop b32 Bvlshr y32 (c32 33));
+  roundtrip "bvashr" (Expr.binop b64 Bvashr x64 (c64 65));
+  roundtrip "bvshl64" (Expr.binop b64 Bvshl y64 x64);
+  roundtrip "fp.min" (Expr.binop f32 Fp_min fx fy);
+  roundtrip "fp.max" (Expr.binop f32 Fp_max fy fx);
+  roundtrip "fp.min64" (Expr.binop f64 Fp_min gx gy);
+  roundtrip "fp.max64" (Expr.binop f64 Fp_max gy gx)
+
 let () =
   Alcotest.run "Expression unit tests"
     [ ("test_hc", [ Alcotest.test_case "test_hc" `Quick test_hc ])
     ; ("test_unop", test_unop)
     ; ("test_binop", test_binop)
+    ; ("test_binop_wasm_smtlib", test_binop_wasm_smtlib)
     ; ("test_relop", test_relop)
     ; ("test_triop", test_triop)
     ; ("test_cvtop", test_cvtop)
@@ -1031,5 +1109,9 @@ let () =
     ; ("test_printer", [ Alcotest.test_case "test_printer" `Quick test_printer ])
     ; ( "test_printer_query"
       , [ Alcotest.test_case "test_printer_query" `Quick test_printer_query ] )
+    ; ( "test_printer_wasm_ops"
+      , [ Alcotest.test_case "test_printer_wasm_ops" `Quick
+            test_printer_wasm_ops
+        ] )
     ; ("test_return_type", test_return_type)
     ]

@@ -195,7 +195,8 @@ let rec return_type (hte : t) : Ty.t =
     | Regexp_range | Regexp_inter | Regexp_diff -> Ty_regexp
     | Add | Sub | Mul | Div | DivU | Rem | RemU | Shl | ShrA | ShrL | And | Or
     | Xor | Implies | Pow | Min | Max | Copysign | Ext_rotl | Ext_rotr | At
-    | List_cons | List_append | Mod | Select ->
+    | List_cons | List_append | Mod | Bvshl | Bvashr | Bvlshr | Fp_min | Fp_max
+    | Select ->
       ty )
   | Triop (_, Ite, _, e1, e2) ->
     let ty1 = return_type e1 in
@@ -394,9 +395,29 @@ let rec unop ty op hte =
 
 let raw_binop ty op hte1 hte2 = make (Binop (ty, op, hte1, hte2)) [@@inline]
 
+(* [fp.min]/[fp.max] leave the sign of a zero result unspecified, so folding two
+   zeros of opposite sign would be unsound with respect to SMT-LIB. *)
+let opposite_signed_zeros (v1 : Value.t) (v2 : Value.t) =
+  let is_zero (v : Value.t) =
+    match v with
+    | Num (F32 f) -> Int32.equal f 0l || Int32.equal f Int32.min_int
+    | Num (F64 f) -> Int64.equal f 0L || Int64.equal f Int64.min_int
+    | _ -> false
+  in
+  let is_negative (v : Value.t) =
+    match v with
+    | Num (F32 f) -> Int32.compare f 0l < 0
+    | Num (F64 f) -> Int64.compare f 0L < 0
+    | _ -> false
+  in
+  is_zero v1 && is_zero v2
+  && if is_negative v1 then not (is_negative v2) else is_negative v2
+
 let rec binop ty op hte1 hte2 =
   match (op, view hte1, view hte2) with
   | Ty.Binop.(String_in_re | Regexp_range), _, _ -> raw_binop ty op hte1 hte2
+  | (Fp_min | Fp_max), Val v1, Val v2 when opposite_signed_zeros v1 v2 ->
+    raw_binop ty op hte1 hte2
   | Select, Val (Array { ty = Ty_array (idx, _); _ }), Val _
     when Ty.is_not_canonical idx ->
     raw_binop ty op hte1 hte2

@@ -65,11 +65,33 @@ val logor : t -> t -> t
 
 val logxor : t -> t -> t
 
+(** [shl a n] is the left shift of [a] by [n] bits, where [n] is reduced modulo
+    the bit width of [a] (Wasm semantics). *)
 val shl : t -> t -> t
 
+(** [ashr a n] is the arithmetic right shift of [a] by [n] bits, where [n] is
+    reduced modulo the bit width of [a] (Wasm semantics). *)
 val ashr : t -> t -> t
 
+(** [lshr a n] is the logical right shift of [a] by [n] bits, where [n] is
+    reduced modulo the bit width of [a] (Wasm semantics). *)
 val lshr : t -> t -> t
+
+(** [bvshl a n] is the SMT-LIB [bvshl] left shift. If the unsigned value of [n]
+    is greater than or equal to the bit width of [a], the result is zero;
+    otherwise it is [a] shifted left by [n]. *)
+val bvshl : t -> t -> t
+
+(** [bvashr a n] is the SMT-LIB [bvashr] arithmetic right shift. If the unsigned
+    value of [n] is greater than or equal to the bit width of [a], the result is
+    all ones when the sign bit of [a] is set and zero otherwise; otherwise it is
+    [a] shifted right by [n] with sign extension. *)
+val bvashr : t -> t -> t
+
+(** [bvlshr a n] is the SMT-LIB [bvlshr] logical right shift. If the unsigned
+    value of [n] is greater than or equal to the bit width of [a], the result is
+    zero; otherwise it is [a] shifted right by [n] with zero fill. *)
+val bvlshr : t -> t -> t
 
 val rem : t -> t -> t
 

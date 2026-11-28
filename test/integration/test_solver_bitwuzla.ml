@@ -24,4 +24,5 @@ let () =
     ; Bitwuzla.test_fp
     ; Bitwuzla.test_extract
     ; Bitwuzla.test_typed_api_consistency
+    ; Bitwuzla.test_wasm_semantics
     ]
