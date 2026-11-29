@@ -92,6 +92,3 @@ x-maintenance-intent: [
   "(latest).(latest-4).(latest)"
 ]
 available: arch != "arm32" & arch != "x86_32"
-pin-depends: [
-  ["benchpress.dev" "git+https://github.com/sneeuwballen/benchpress.git#7f44cdd9f0511afcce2c9ad3c04cc9b72919bcff"]
-]
