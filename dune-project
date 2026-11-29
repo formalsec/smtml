@@ -52,11 +52,11 @@
   (bitwuzla-cxx
    (< "0.6.0"))
   (colibri2
-   (and
+   (or
     (< "0.6")
     (>= "0.7.1")))
   (colibrilib
-   (and
+   (or
     (< "0.6")
     (>= "0.7.1")))
   (cvc5
@@ -117,7 +117,7 @@
   ;; Dev dependencies
   (ocamlformat
     (and
-      (>= "0.29.0")
+      (>= "0.30.0")
       :with-dev-setup))
   (ocaml-lsp-server :with-dev-setup)
   (benchpress
