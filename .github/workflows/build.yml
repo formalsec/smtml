@@ -87,7 +87,7 @@ jobs:
       - name: Install ${{ matrix.solver }}
         run: |
           opam update
-          opam install -y . --deps-only --with-test
+          opam pin -y . --with-test
           opam install ${{ matrix.solver }}
 
       - name: Build
