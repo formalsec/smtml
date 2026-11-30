@@ -2,6 +2,7 @@
 
 ## 0.32.0 - 2026-11-29
 
+- 2026-11-29 Release 0.32.0
 - 2026-11-29 Fix conflicts constraints and bump ocamlformat
 - 2026-11-29 Fix Wasm soundness for shifts, fp min/max/copysign and trunc_sat
 - 2026-11-29 Remove benchpress dependency
