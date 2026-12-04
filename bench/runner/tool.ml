@@ -3,6 +3,7 @@ type prover_name =
   | Bitwuzla
   | Cvc5
   | Colibri2
+  | Yices2
 
 type prover =
   | Z3
@@ -17,6 +18,7 @@ let prover_of_string str =
   | "smtml-bitwuzla" -> Ok (Smtml { name = Bitwuzla; st = false })
   | "smtml-cvc5" -> Ok (Smtml { name = Cvc5; st = false })
   | "smtml-colibri2" -> Ok (Smtml { name = Colibri2; st = false })
+  | "smtml-yices2" -> Ok (Smtml { name = Yices2; st = false })
   | "smtml-z3" -> Ok (Smtml { name = Z3; st = false })
   | _ -> Error (`Msg (Fmt.str "%s: unknown prover" str))
 
@@ -25,6 +27,7 @@ let pp_prover_name fmt : prover_name -> unit = function
   | Bitwuzla -> Fmt.string fmt "bitwuzla"
   | Cvc5 -> Fmt.string fmt "cvc5"
   | Colibri2 -> Fmt.string fmt "colibri2"
+  | Yices2 -> Fmt.string fmt "yices2"
 
 let pp_prover fmt = function
   | Z3 -> Fmt.string fmt "z3"
@@ -39,6 +42,7 @@ let is_available =
   | Smtml { name = Bitwuzla; _ } -> Solver_type.is_available Bitwuzla_solver
   | Smtml { name = Cvc5; _ } -> Solver_type.is_available Cvc5_solver
   | Smtml { name = Colibri2; _ } -> Solver_type.is_available Colibri2_solver
+  | Smtml { name = Yices2; _ } -> Solver_type.is_available Yices2_solver
   | Smtml { name = Z3; _ } -> Solver_type.is_available Z3_solver
 
 let cmd ?from_file prover files =

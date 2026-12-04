@@ -57,6 +57,7 @@
   typed
   utils
   value
+  yices2_mappings
   z3_mappings)
  (private_modules lexer parser lru)
  (flags
@@ -122,7 +123,12 @@
    altergo_mappings.ml
    from
    (alt-ergo-lib -> altergo_mappings.default.ml)
-   (-> altergo_mappings.nop.ml)))
+   (-> altergo_mappings.nop.ml))
+  (select
+   yices2_mappings.ml
+   from
+   (yices2 -> yices2_mappings.default.ml)
+   (-> yices2_mappings.nop.ml)))
  (instrumentation
   (backend bisect_ppx --exclusions src/smtml/bisect.exclude)
   (deps bisect.exclude))
@@ -135,7 +141,8 @@
   bitwuzla_mappings.nop.ml
   cvc5_mappings.nop.ml
   z3_mappings.nop.ml
-  altergo_mappings.nop.ml)
+  altergo_mappings.nop.ml
+  yices2_mappings.nop.ml)
  (deps mappings.nop.ml)
  (action
   (progn
@@ -168,6 +175,12 @@
     (progn
      (echo "let solver_name = \"alt-ergo\"\n")
      (echo "let solver_package = solver_name\n")
+     (cat %{deps})))
+   (with-stdout-to
+    yices2_mappings.nop.ml
+    (progn
+     (echo "let solver_name = \"Yices 2\"\n")
+     (echo "let solver_package = \"yices2_bindings\"\n")
      (cat %{deps}))))))
 
 (executable

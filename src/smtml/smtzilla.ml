@@ -9,6 +9,7 @@ let mappings_of_name name : (module Mappings.S_with_fresh) option =
   match Solver_type.of_string name with
   | Ok Z3_solver -> Some (module Z3_mappings)
   | Ok Bitwuzla_solver -> Some (module Bitwuzla_mappings)
+  | Ok Yices2_solver -> Some (module Yices2_mappings)
   | Ok (Colibri2_solver | Cvc5_solver | Altergo_solver | Smtzilla_solver)
   | Error _ ->
     None

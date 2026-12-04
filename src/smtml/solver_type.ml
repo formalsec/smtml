@@ -8,6 +8,7 @@ type t =
   | Colibri2_solver
   | Cvc5_solver
   | Altergo_solver
+  | Yices2_solver
   | Smtzilla_solver
 [@@deriving enumerate]
 
@@ -20,6 +21,7 @@ let of_string s =
   | "colibri2" -> Ok Colibri2_solver
   | "cvc5" -> Ok Cvc5_solver
   | "alt-ergo" -> Ok Altergo_solver
+  | "yices2" | "yices" -> Ok Yices2_solver
   | "smtzilla" -> Ok Smtzilla_solver
   | s -> Fmt.error_msg "unknown solver %s" s
 
@@ -29,6 +31,7 @@ let pp fmt = function
   | Colibri2_solver -> Fmt.string fmt "Colibri2"
   | Cvc5_solver -> Fmt.string fmt "cvc5"
   | Altergo_solver -> Fmt.string fmt "Alt-Ergo"
+  | Yices2_solver -> Fmt.string fmt "Yices 2"
   | Smtzilla_solver -> Fmt.string fmt "SMTZilla"
 
 let conv = Cmdliner.Arg.conv (of_string, pp)

@@ -33,3 +33,9 @@
  (libraries smtml smtml_test smtml_test_solver alcotest)
  (build_if
   (and %{lib-available:alt-ergo-lib} %{lib-available:dolmen_model})))
+
+(test
+ (name test_solver_yices2)
+ (modules test_solver_yices2)
+ (libraries smtml smtml_test smtml_test_solver alcotest)
+ (build_if %{lib-available:yices2}))

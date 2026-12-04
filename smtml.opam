@@ -58,7 +58,9 @@ depends: [
   "sexplib" {with-dev-setup}
   "tls-lwt" {with-dev-setup}
 ]
-depopts: ["alt-ergo-lib" "bitwuzla-cxx" "colibri2" "cvc5" "z3"]
+depopts: [
+  "alt-ergo-lib" "bitwuzla-cxx" "colibri2" "cvc5" "yices2_bindings" "z3"
+]
 conflicts: [
   "alt-ergo-lib" {< "2.6.2"}
   "bitwuzla-cxx" {< "0.6.0"}

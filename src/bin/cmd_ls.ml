@@ -22,6 +22,7 @@ let package_name = function
   | Colibri2_solver -> Some "colibrilib"
   | Cvc5_solver -> Some "cvc5"
   | Altergo_solver -> Some "alt-ergo-lib"
+  | Yices2_solver -> Some "yices2"
   | Smtzilla_solver -> None
 
 let get_availability solv_ty =

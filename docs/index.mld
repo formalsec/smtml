@@ -6,7 +6,8 @@
 
 [Smtml] is an OCaml SMT solver abstraction layer providing:
 
-+ Multi-backend support (currently Z3, Colibri2, Alt-Ergo, Bitwuzla, and cvc5)
++ Multi-backend support (currently Z3, Colibri2, Alt-Ergo, Bitwuzla, cvc5, and
+  Yices 2)
 + Type-safe expression construction
 + Flexible solver interaction modes
 + Model extraction capabilities

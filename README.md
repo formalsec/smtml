@@ -274,7 +274,13 @@ regression model and stores is in a JSON file.
 | [Bitwuzla] | ☑️ | [bitwuzla-cxx](https://opam.ocaml.org/packages/bitwuzla-cxx/) |
 | [Alt-Ergo] | ☑️ | [alt-ergo](https://opam.ocaml.org/packages/alt-ergo/) |
 | [cvc5]     | ☑️ | [cvc5](https://opam.ocaml.org/packages/cvc5/) |
+| [Yices 2]  | 🔄 | [yices2_bindings](https://github.com/SRI-CSL/yices2_ocaml_bindings) |
 | [Minisat]  | 📆 | [minisat](https://opam.ocaml.org/packages/minisat/) |
+
+> **Note:** the Yices 2 backend targets the upstream `yices2_bindings`
+> development branch (findlib library `yices2`), which is not released on opam
+> yet. Pin it with
+> `opam pin add yices2_bindings https://github.com/SRI-CSL/yices2_ocaml_bindings`.
 
 #### Legend
 
@@ -335,6 +341,7 @@ See [CHANGES]
 [Bitwuzla]: https://github.com/bitwuzla/ocaml-bitwuzla
 [Alt-Ergo]: https://github.com/OCamlPro/alt-ergo
 [CVC5]: https://github.com/cvc5/cvc5
+[Yices 2]: https://github.com/SRI-CSL/yices2
 [Minisat]: https://github.com/c-cube/ocaml-minisat
 
 [CHANGES]: /CHANGES.md

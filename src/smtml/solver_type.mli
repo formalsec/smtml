@@ -15,6 +15,7 @@ type t =
   | Colibri2_solver  (** Represents the Colibri2 solver. *)
   | Cvc5_solver  (** Represents the CVC5 solver. *)
   | Altergo_solver  (** Represents the Alt-Ergo solver. *)
+  | Yices2_solver  (** Represents the Yices 2 solver. *)
   | Smtzilla_solver  (** Represents the SMTZilla solver. *)
 
 (** [supported_solvers] returns a list of all supported solvers. *)
