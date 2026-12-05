@@ -34,6 +34,14 @@ module Make (M_with_make : M_with_make) : S_with_fresh = struct
         | Some n when n >= 0 -> n
         | Some _ | None -> default_max_memo_entries )
 
+    let unsupported ?(solver = M.Internals.name) feature =
+      raise
+        (Solver_error.E
+           (Solver_error.make (Solver_error.Unsupported { solver; feature })) )
+
+    let invalid_state msg =
+      raise (Solver_error.E (Solver_error.make (Solver_error.Invalid_state msg)))
+
     type symbol_ctx =
       { syms : (M.term, M.func_decl) decl Smap.t
       ; memo : M.term Emap.t
@@ -91,7 +99,7 @@ module Make (M_with_make : M_with_make) : S_with_fresh = struct
         | Ty_regexp -> M.Types.regexp
         | Ty_array (idx, elem) -> M.Types.array (get_type idx) (get_type elem)
         | (Ty_fp _ | Ty_list | Ty_app | Ty_unit | Ty_none) as ty ->
-          Fmt.failwith "Trying to use unsupported theory: %a@." Ty.pp ty
+          unsupported (Fmt.str "theory '%a'" Ty.pp ty)
 
       let make_symbol (ctx : symbol_ctx) (s : Symbol.t) : symbol_ctx * M.term =
         let name =
@@ -708,9 +716,7 @@ module Make (M_with_make : M_with_make) : S_with_fresh = struct
           | Unop.Array_const -> (
             match M.Arrays.const with
             | Some const -> const idx_ty t
-            | None ->
-              Fmt.failwith "%s doesn't support constant arrays" M.Internals.name
-            )
+            | None -> unsupported "constant arrays" )
           | op ->
             Fmt.failwith {|%s: Unsupported %s operator "%a"|} __MODULE__
               __FUNCTION__ Unop.pp op
@@ -1027,14 +1033,10 @@ module Make (M_with_make : M_with_make) : S_with_fresh = struct
           match array_of_interp ty v with
           | Some v -> v
           | None ->
-            Fmt.failwith
-              "value_of_term: unsupported model completion for theory '%a'"
-              Ty.pp ty )
+            unsupported (Fmt.str "model completion for theory '%a'" Ty.pp ty) )
         | Ty_fp _ | Ty_list | Ty_app | Ty_unit | Ty_none | Ty_regexp
         | Ty_roundingMode ->
-          Fmt.failwith
-            "value_of_term: unsupported model completion for theory '%a'" Ty.pp
-            ty
+          unsupported (Fmt.str "model completion for theory '%a'" Ty.pp ty)
 
       (* [None] when the solver can't decompose the array value [v] *)
       and array_of_interp ty v =
@@ -1067,7 +1069,7 @@ module Make (M_with_make : M_with_make) : S_with_fresh = struct
       let eval_term ?ctx model term =
         match M.Model.eval ?ctx ~completion:true model term with
         | Some v -> v
-        | None -> Fmt.failwith "value_of_term: unable to fetch solver value"
+        | None -> invalid_state "value_of_term: unable to fetch solver value"
 
       let value_of_term ?ctx model ty term =
         value_of_interp ty (eval_term ?ctx model term)
@@ -1257,9 +1259,7 @@ module Make (M_with_make : M_with_make) : S_with_fresh = struct
 
       let add (o : optimize) exprs =
         match Stack.pop_opt o.ctx with
-        | None ->
-          Fmt.failwith "%s.%s: current solver context not found" __MODULE__
-            __FUNCTION__
+        | None -> invalid_state "current solver context not found"
         | Some ctx ->
           let ctx, exprs = Encoder.encode_exprs ctx exprs in
           Stack.push ctx o.ctx;
@@ -1269,17 +1269,13 @@ module Make (M_with_make : M_with_make) : S_with_fresh = struct
 
       let model { opt; ctx } =
         match Stack.top_opt ctx with
-        | None ->
-          Fmt.failwith "%s.%s: current solver context not found" __MODULE__
-            __FUNCTION__
+        | None -> invalid_state "current solver context not found"
         | Some ctx ->
           M.Optimizer.model opt |> Option.map (fun m -> { model = m; ctx })
 
       let maximize (o : optimize) (expr : Expr.t) =
         match Stack.pop_opt o.ctx with
-        | None ->
-          Fmt.failwith "%s.%s: current solver context not found" __MODULE__
-            __FUNCTION__
+        | None -> invalid_state "current solver context not found"
         | Some ctx ->
           let ctx, expr = Encoder.encode_expr ctx expr in
           Stack.push ctx o.ctx;
@@ -1287,9 +1283,7 @@ module Make (M_with_make : M_with_make) : S_with_fresh = struct
 
       let minimize (o : optimize) (expr : Expr.t) =
         match Stack.pop_opt o.ctx with
-        | None ->
-          Fmt.failwith "%s.%s: current solver context not found" __MODULE__
-            __FUNCTION__
+        | None -> invalid_state "current solver context not found"
         | Some ctx ->
           let ctx, expr = Encoder.encode_expr ctx expr in
           Stack.push ctx o.ctx;

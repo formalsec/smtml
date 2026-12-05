@@ -7,6 +7,7 @@
   test_extract_bits
   test_lru
   test_model
+  test_solver_error
   test_statistics
   test_smtlib_pp
   test_typed_bool)
