@@ -55,7 +55,8 @@ let available_models : ((string * Regression_model.t) list, string) result =
 let get_models () =
   match available_models with
   | Ok models -> models
-  | Error msg -> Fmt.failwith "%s" msg
+  | Error msg ->
+    raise (Solver_error.E (Solver_error.make (Solver_error.Solver msg)))
 
 module Fresh = struct
   module Make () = struct
@@ -284,7 +285,12 @@ module Fresh = struct
 
     let set_debug _ = ()
 
-    let die () = Fmt.failwith "Unsupported with SMTZilla"
+    let die () =
+      raise
+        (Solver_error.E
+           (Solver_error.make
+              (Solver_error.Unsupported
+                 { solver = "smtzilla"; feature = "this operation" } ) ) )
 
     module Optimizer = struct
       let make _ = die ()

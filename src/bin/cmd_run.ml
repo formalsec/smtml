@@ -50,8 +50,16 @@ let run (s : Settings.Run.t) =
     let state =
       match ast with
       | Ok _ when s.dry -> state
-      | Ok ast ->
-        Some (Interpret.start ?state ast ~no_strict_status:s.no_strict_status)
+      | Ok ast -> (
+        try
+          Some (Interpret.start ?state ast ~no_strict_status:s.no_strict_status)
+        with Smtml.Solver_error.E error ->
+          Log.err (fun k ->
+            k "@[<h>%a: %s@]" Fpath.pp file (Smtml.Solver_error.to_string error) );
+          incr exception_count;
+          exception_log :=
+            (file, Smtml.Solver_error.to_string error) :: !exception_log;
+          state )
       | Error (`Msg msg) ->
         Log.err (fun k -> k "%a: %s" Fpath.pp file msg);
         incr exception_count;
