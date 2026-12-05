@@ -17,6 +17,9 @@ module Base (M : Mappings_intf.S) = struct
 
   let pp_statistics _fmt _solver = ()
 
+  let invalid_state msg =
+    raise (Solver_error.E (Solver_error.make (Solver_error.Invalid_state msg)))
+
   let create ?params ?logic () : t = M.Solver.make ?params ?logic ()
 
   let interrupt solver = M.Solver.interrupt solver
@@ -35,7 +38,8 @@ module Base (M : Mappings_intf.S) = struct
 
   let add_set s es = add s @@ Expr.Set.to_list es
 
-  let get_assertions (_solver : t) : Expr.t list = assert false
+  let get_assertions (_solver : t) : Expr.t list =
+    invalid_state "get_assertions is not available in incremental mode"
 
   let get_statistics (solver : t) : Statistics.t =
     M.Solver.get_statistics solver
@@ -52,7 +56,8 @@ module Base (M : Mappings_intf.S) = struct
     match M.Solver.model solver with
     | Some m -> Expr.value @@ M.value m e
     | None ->
-      Fmt.failwith "get_value: Trying to get a value from an unsat solver"
+      invalid_state
+        "get_value: the solver has no model (was the last check sat?)"
 
   let model ?(symbols : Symbol.t list option) (s : M.solver) : Model.t option =
     let+ model = M.Solver.model s in
@@ -63,9 +68,8 @@ module Base (M : Mappings_intf.S) = struct
     | `Sat -> (
       match model ?symbols s with
       | Some model -> `Model model
-      | None ->
-        (* Should never happen *)
-        assert false )
+      | None -> invalid_state "get_sat_model: solver returned sat but no model"
+      )
     | (`Unsat | `Unknown) as no_model -> no_model
 end
 
@@ -96,12 +100,13 @@ module Batch (Mappings : Mappings.S) = struct
     Stack.push top stack
 
   let rec pop (s : t) (lvl : int) : unit =
-    assert (lvl <= Stack.length s.stack);
+    if lvl < 0 || lvl > Stack.length s.stack then
+      invalid_state (Fmt.str "pop: level %d out of range" lvl);
     if lvl <= 0 then ()
     else begin
       Mappings.Solver.pop s.solver 1;
       match Stack.pop_opt s.stack with
-      | None -> assert false
+      | None -> invalid_state "pop: solver stack is empty"
       | Some v ->
         s.top <- v;
         pop s (lvl - 1)
@@ -177,12 +182,13 @@ module Cached (Mappings_ : Mappings.S) = struct
       Stack.push top stack
 
     let rec pop (s : t) (lvl : int) : unit =
-      assert (lvl <= Stack.length s.stack);
+      if lvl < 0 || lvl > Stack.length s.stack then
+        invalid_state (Fmt.str "pop: level %d out of range" lvl);
       if lvl <= 0 then ()
       else begin
         Mappings.Solver.pop s.solver 1;
         match Stack.pop_opt s.stack with
-        | None -> assert false
+        | None -> invalid_state "pop: solver stack is empty"
         | Some v ->
           s.top <- v;
           pop s (lvl - 1)

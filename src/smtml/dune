@@ -48,6 +48,7 @@
   smtzilla
   solver
   solver_dispatcher
+  solver_error
   solver_intf
   solver_mode
   solver_type
