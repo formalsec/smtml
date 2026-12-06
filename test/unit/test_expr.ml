@@ -1095,6 +1095,8 @@ let test_printer_wasm_ops () =
   let q = sym Ty_bool "q" in
   roundtrip "implies" (Expr.binop Ty_bool Implies p q);
   roundtrip "implies identifier" (sym Ty_bool "implies");
+  roundtrip "forall identifier" (sym Ty_bool "forall");
+  roundtrip "exists identifier" (sym Ty_bool "exists");
   roundtrip "i32.ctz" (Expr.unop b32 Ctz x32);
   roundtrip "i64.ctz" (Expr.unop b64 Ctz x64);
   roundtrip "f32.isNormal" (Expr.unop f32 Is_normal fx);
@@ -1122,6 +1124,39 @@ let test_printer_wasm_ops () =
   | Ok _ -> ()
   | Error (`Msg msg) -> Alcotest.failf "implies should parse: %s" msg
 
+let test_rewrite_quantifier () =
+  let rewrite script_src =
+    match Parse.Smtml.Script.from_string script_src with
+    | Error (`Msg msg) -> Alcotest.failf "cannot parse %S: %s" script_src msg
+    | Ok script -> Rewrite.rewrite script
+  in
+  let assert_binder expected_binder script_src =
+    match rewrite script_src with
+    | [ Ast.Assert e ] -> (
+      match Expr.view e with
+      | Expr.Binder (binder, vars, _body) ->
+        Alcotest.(check bool)
+          "binder kind" true
+          (Binder.equal binder expected_binder);
+        List.iter
+          (fun var ->
+            match Expr.view var with
+            | Expr.Symbol s ->
+              Alcotest.(check bool)
+                "binder var is typed" false
+                (Ty.equal Ty.Ty_none (Symbol.type_of s))
+            | _ -> Alcotest.failf "binder var is not a symbol: %a" Expr.pp var )
+          vars
+      | _ -> Alcotest.failf "expected binder, got: %a" Expr.pp e )
+    | cmds ->
+      Alcotest.failf "expected a single assert, got %d commands"
+        (List.length cmds)
+  in
+  assert_binder Binder.Forall "(assert (forall ((x i32)) (= x x)))";
+  assert_binder Binder.Exists "(assert (exists ((x i32)) (= x x)))";
+  assert_binder Binder.Forall
+    "(assert (forall ((x i32)) (exists ((x i64)) (= x x))))"
+
 let () =
   Alcotest.run "Expression unit tests"
     [ ("test_hc", [ Alcotest.test_case "test_hc" `Quick test_hc ])
@@ -1144,6 +1179,10 @@ let () =
     ; ( "test_printer_wasm_ops"
       , [ Alcotest.test_case "test_printer_wasm_ops" `Quick
             test_printer_wasm_ops
+        ] )
+    ; ( "test_rewrite_quantifier"
+      , [ Alcotest.test_case "test_rewrite_quantifier" `Quick
+            test_rewrite_quantifier
         ] )
     ; ("test_return_type", test_return_type)
     ]

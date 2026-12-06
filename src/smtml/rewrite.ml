@@ -197,6 +197,8 @@ let rec rewrite_expr (type_map, expr_map) hte =
       List.fold_left
         (fun (map, vars) e ->
           match Expr.view e with
+          | Symbol s ->
+            (Symb_map.add s (Symbol.type_of s) map, Expr.symbol s :: vars)
           | App (sym, [ e ]) ->
             let ty = Expr.ty e in
             (Symb_map.add sym ty map, Expr.symbol { sym with ty } :: vars)

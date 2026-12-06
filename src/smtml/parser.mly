@@ -85,6 +85,8 @@ let sexpr_with_decls :=
 let symbol_name :=
   | x = SYMBOL; { x }
   | IMPLIES; { "implies" }
+  | FORALL; { "forall" }
+  | EXISTS; { "exists" }
 
 let declaration :=
   LPAREN; LET_CONST; x = symbol_name; t = TYPE; RPAREN;

@@ -154,10 +154,14 @@ let to_expr symbole valeur =
       (Smtml.Typed.Bitv32.of_int32 (Smtml.Bitvector.to_int32 b))
   | Ty_fp 32, Smtml.Value.Num (Smtml.Num.F32 bits) ->
     let symbole = Smtml.Typed.Float32.symbol symbole in
-    Smtml.Typed.Float32.eq symbole (Smtml.Typed.Float32.v bits)
+    if Float.is_nan (Int32.float_of_bits bits) then
+      Smtml.Typed.Float32.is_nan symbole
+    else Smtml.Typed.Float32.eq symbole (Smtml.Typed.Float32.v bits)
   | Ty_fp 64, Smtml.Value.Num (Smtml.Num.F64 bits) ->
     let symbole = Smtml.Typed.Float64.symbol symbole in
-    Smtml.Typed.Float64.eq symbole (Smtml.Typed.Float64.v bits)
+    if Float.is_nan (Int64.float_of_bits bits) then
+      Smtml.Typed.Float64.is_nan symbole
+    else Smtml.Typed.Float64.eq symbole (Smtml.Typed.Float64.v bits)
   | Ty_fp 32, Smtml.Value.Bitv b ->
     let symbole = Smtml.Typed.Float32.symbol symbole in
     let valeur =
