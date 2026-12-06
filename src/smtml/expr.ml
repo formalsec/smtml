@@ -306,8 +306,13 @@ let rec pp_with ~printer fmt (hte : t) =
     Fmt.pf fmt "@[<hov 1>(++@ %a@ %a)@]" (pp_with ~printer) e1
       (pp_with ~printer) e2
   | Binder (b, vars, e) ->
+    let pp_var fmt v =
+      match view v with
+      | Symbol s -> Fmt.pf fmt "(%a %a)" Symbol.pp s Ty.pp (Symbol.type_of s)
+      | _ -> pp_with ~printer fmt v
+    in
     Fmt.pf fmt "@[<hov 1>(%a@ (%a)@ %a)@]" Binder.pp b
-      (Fmt.list ~sep:Fmt.sp (pp_with ~printer))
+      (Fmt.list ~sep:Fmt.sp pp_var)
       vars (pp_with ~printer) e
 
 let pp fmt e = pp_with ~printer:Without_type fmt e

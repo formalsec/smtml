@@ -33,6 +33,7 @@ let keywords =
      ; ("=>", BINARY (Ty_bool, Implies))
      ; ("bool.=>", BINARY (Ty_bool, Implies))
      ; ("bool.implies", BINARY (Ty_bool, Implies))
+     ; ("implies", IMPLIES)
      ; ("=", RELOP (Ty_bool, Eq))
      ; ("bool.eq", RELOP (Ty_bool, Eq)) (* To deprecate *)
      ; ("distinct", RELOP (Ty_bool, Ne))
