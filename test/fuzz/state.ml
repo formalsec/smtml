@@ -46,10 +46,10 @@ let fresh_prefix =
 let state theory =
   (* this should be updated when generating new king of symbols *)
   let aux theory =
-    let prefix = fresh_prefix () in
     (* we need at least one element per bucket *)
     let bucket_number = 5 in
     let* name1 = gen_name in
+    let prefix = fresh_prefix () in
     let* name2 = gen_name in
     let* name3 = gen_name in
     let* name4 = gen_name in

@@ -21,9 +21,19 @@ let seed =
   Cmdliner.Arg.(
     value & opt (some int64) None & info [ "s"; "seed" ] ~doc ~docv:"SEED" )
 
+let positive_int =
+  Cmdliner.Arg.conv
+    ( (fun s ->
+        match int_of_string_opt s with
+        | Some n when n > 0 -> Ok n
+        | Some _ -> Error (`Msg "must be positive")
+        | None -> Error (`Msg "expected an integer") )
+    , Fmt.int )
+
 let repeat =
   let doc = "The number of times to repeat the test in quick-check." in
-  Cmdliner.Arg.(value & opt int 1 & info [ "r"; "repeat" ] ~doc ~docv:"REPEAT")
+  Cmdliner.Arg.(
+    value & opt positive_int 1 & info [ "r"; "repeat" ] ~doc ~docv:"REPEAT" )
 
 let log_level =
   let env = Cmd.Env.info "VERBOSITY" in
