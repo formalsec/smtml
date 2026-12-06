@@ -24,7 +24,9 @@ let symbol_int (state : State.t) =
   Smtml.Typed.Int.symbol symbol
 
 let gen_int_nbr =
-  let+ v = int in
+  (* Bounded integers keep constant folding (e.g. [int.pow]) from building
+     enormous values that can abort the process. *)
+  let+ v = int8 in
   Logs.debug (fun m -> m "gen_int_nbr");
   Smtml.Typed.Int.v (Z.of_int v)
 
@@ -73,10 +75,20 @@ let int_expr (state : State.t) =
       op expr
     in
 
+    (* [int.pow] is generated separately with a small exponent: using the
+       generic binary operators can build towers such as [pow x (pow y z)]
+       whose constant folding blows up memory. *)
+    let int_pow_expr =
+      let+ base = int_expr
+      and+ exp = range 32 in
+      Smtml.Typed.Int.pow base (Smtml.Typed.Int.v (Z.of_int exp))
+    in
+
     choose_
       [ (const (Smtml.Typed.Int.v (Z.of_int 42)), 1)
       ; (int_bin_expr, 100)
       ; (int_unop_expr, 90)
+      ; (int_pow_expr, 10)
       ; (symbol_int state, 5)
       ; (gen_int_nbr, 2)
       ] )
@@ -99,10 +111,12 @@ let rec bv32_expr (state : State.t) =
     in
 
     let gen_rotate =
+      (* Rotations take an index modulo the bit width; keep it in range so
+         backends that reject out-of-range indices are not exercised with
+         invalid terms. *)
       let+ op = Op.rotate
-      and+ left = int32
+      and+ left = range 32
       and+ right = bv32_expr in
-      let left = Int32.to_int left in
       op left right
     in
 
@@ -284,7 +298,8 @@ let rec boolean_expr (state : State.t) =
       op expr
     in
 
-    let get_expr_allows state =
+    let get_expr_allows (state : State.t) =
+      let theory = state.theory in
       let l =
         [ (const Smtml.Typed.Bool.true_, 0)
         ; (const Smtml.Typed.Bool.false_, 0)
@@ -293,36 +308,24 @@ let rec boolean_expr (state : State.t) =
         ; (symbol_bool state, 5 (* ; gen_let_in state *))
         ]
       in
-      if Theory.has_bv state.theory then l @ [ (gen_bv32_expr, 10) ]
-      else if Theory.has_fp state.theory then
-        l
-        @ [ (float32_bool_bin, 10)
-          ; (float32_bool_unop, 5)
-          ; (float64_bool_bin, 10)
-          ; (float64_bool_unop, 5)
-          ]
-      else if Theory.has_qf_lia state.theory then l @ [ (int_bool_bin, 100) ]
-      else if Theory.has_all state.theory then
-        l
-        @ [ (gen_bv32_expr, 10)
-          ; (float32_bool_bin, 10)
-          ; (float32_bool_unop, 5)
-          ; (int_bool_bin, 10)
-          ; (float64_bool_bin, 10)
-          ; (float64_bool_unop, 5)
-          ; (gen_forall state, 5)
-          ; (gen_exist state, 5)
-          ]
-      else if Theory.has_bv state.theory && Theory.has_fp state.theory then
-        l
-        @ [ (gen_bv32_expr, 10)
-          ; (float32_bool_bin, 10)
-          ; (float32_bool_unop, 5)
-          ; (float64_bool_bin, 5)
-          ; (float64_bool_unop, 5)
-          ]
-      else if Theory.has_lia state.theory then
-        l @ [ (int_bool_bin, 10); (gen_forall state, 5); (gen_exist state, 5) ]
+      let l = if Theory.has_bv theory then l @ [ (gen_bv32_expr, 10) ] else l in
+      let l =
+        if Theory.has_fp theory then
+          l
+          @ [ (float32_bool_bin, 10)
+            ; (float32_bool_unop, 5)
+            ; (float64_bool_bin, 10)
+            ; (float64_bool_unop, 5)
+            ]
+        else l
+      in
+      let l =
+        if Theory.has_qf_lia theory || Theory.has_lia theory then
+          l @ [ (int_bool_bin, 100) ]
+        else l
+      in
+      if Theory.has_all theory || Theory.has_lia theory then
+        l @ [ (gen_forall state, 5); (gen_exist state, 5) ]
       else l
     in
     choose_ (get_expr_allows state) )
@@ -369,9 +372,12 @@ let expr theory =
   let open State in
   let* state = state theory in
   Logs.debug (fun m -> m "generating expr");
-  try with_printer Smtml.Typed.Bool.pp (boolean_expr state)
-  with Division_by_zero ->
+  try with_printer Smtml.Typed.Bool.pp (boolean_expr state) with
+  | Division_by_zero ->
     Logs.warn (fun m -> m "BAD TEST (division by zero)");
+    Crowbar.bad_test ()
+  | Smtml.Eval.Eval_error _ as exn ->
+    Logs.warn (fun m -> m "BAD TEST (%s)" (Printexc.to_string exn));
     Crowbar.bad_test ()
 
 let expr_list theory =
@@ -383,6 +389,10 @@ let expr_list theory =
       (fun fmt expr_list ->
         Fmt.pf fmt "%a" (Fmt.list ~sep:Fmt.semi Smtml.Typed.Bool.pp) expr_list )
       expr_list
-  with Division_by_zero ->
+  with
+  | Division_by_zero ->
     Logs.warn (fun m -> m "BAD TEST (division by zero)");
+    Crowbar.bad_test ()
+  | Smtml.Eval.Eval_error _ as exn ->
+    Logs.warn (fun m -> m "BAD TEST (%s)" (Printexc.to_string exn));
     Crowbar.bad_test ()

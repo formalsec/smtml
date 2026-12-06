@@ -31,7 +31,7 @@ jobs:
             ODOC_WARN_ERROR=true
             dune build @fmt &&
             dune build @doc &&
-            dune build @install &&
+            dune build @install @fuzz &&
             dune runtest
           "
 

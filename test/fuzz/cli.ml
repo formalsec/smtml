@@ -109,7 +109,10 @@ let theory =
     | Theory.ONLY_BOOL -> Fmt.string fmt "ONLY_BOOL"
     | Theory.LIA -> Fmt.string fmt "LIA"
   in
-  let pp fmt = function Some m -> pp_req fmt m | None -> assert false in
+  let pp fmt = function
+    | Some m -> pp_req fmt m
+    | None -> Fmt.string fmt "random"
+  in
   Arg.conv (parse, pp)
 
 let set_theory =
