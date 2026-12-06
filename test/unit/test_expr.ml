@@ -1106,7 +1106,21 @@ let test_printer_wasm_ops () =
   roundtrip "f64.isNormal" (Expr.unop f64 Is_normal gx);
   roundtrip "f64.isZero" (Expr.unop f64 Is_zero gx);
   roundtrip "forall" (Expr.forall [ vx32 ] (Expr.relop b32 Lt vx32 y32));
-  roundtrip "exists" (Expr.exists [ vx32 ] (Expr.relop b32 Lt vx32 y32))
+  roundtrip "exists" (Expr.exists [ vx32 ] (Expr.relop b32 Lt vx32 y32));
+  let shadow32 = Expr.symbol (Symbol.make_var b32 "shadow") in
+  let shadow64 = Expr.symbol (Symbol.make_var b64 "shadow") in
+  roundtrip "nested binder shadowing"
+    (Expr.forall [ shadow32 ]
+       (Expr.exists [ shadow64 ] (Expr.relop b64 Lt shadow64 (c64 0))) );
+  ( match Parse.Smtml.Expr.from_string "(foo true false)" with
+  | Error _ -> ()
+  | Ok _ -> Alcotest.fail "unknown operator should be rejected" );
+  match
+    Parse.Smtml.Expr.from_string
+      "(let-const p bool)(let-const q bool)(implies p q)"
+  with
+  | Ok _ -> ()
+  | Error (`Msg msg) -> Alcotest.failf "implies should parse: %s" msg
 
 let () =
   Alcotest.run "Expression unit tests"
