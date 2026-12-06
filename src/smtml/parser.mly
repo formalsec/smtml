@@ -7,6 +7,10 @@ module Env = Map.Make (String)
 open Value
 open Ty
 open Expr
+
+let symbol_of_env env x =
+  let ty = match Env.find_opt x env with None -> Ty_none | Some ty -> ty in
+  Expr.symbol (Symbol.make_const ty x)
 %}
 
 %token PTR
@@ -15,6 +19,7 @@ open Expr
 %token LPAREN
 %token RPAREN
 %token ASSERT
+%token FORALL EXISTS
 %token LET_CONST CHECK_SAT GET_MODEL SET_LOGIC
 %token PUSH POP
 (*%token HOLE*)
@@ -89,6 +94,14 @@ let sexpr :=
 let paren_op :=
   | PTR; LPAREN; _ = TYPE; x = NUM; RPAREN; offset = sexpr;
     { fun env -> Expr.ptr (Int32.of_int (Z.to_int x)) (offset env) }
+  | FORALL; LPAREN; vars = list(SYMBOL); RPAREN; e = sexpr;
+    { fun env ->
+        let vars = List.map (symbol_of_env env) vars in
+        Expr.forall vars (e env) }
+  | EXISTS; LPAREN; vars = list(SYMBOL); RPAREN; e = sexpr;
+    { fun env ->
+        let vars = List.map (symbol_of_env env) vars in
+        Expr.exists vars (e env) }
   | (ty, op) = UNARY; e = sexpr; { fun env -> Expr.unop ty op (e env) }
   | (ty, op) = FAKE_BINARY; n = NUM; e = sexpr;
     { fun env ->
