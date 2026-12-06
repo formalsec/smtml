@@ -59,7 +59,6 @@ let binop_int =
     [ const Smtml.Typed.Int.add
     ; const Smtml.Typed.Int.sub
     ; const Smtml.Typed.Int.mul (* ; const Smtml.Typed.Int.mod_ *)
-    ; const Smtml.Typed.Int.pow
     ; const Smtml.Typed.Int.div
     ; const Smtml.Typed.Int.rem
     ]

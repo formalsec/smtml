@@ -42,7 +42,7 @@ jobs:
         run: opam install -y . --deps-only --with-test
 
       - name: Build
-        run: dune build @install
+        run: dune build @install @fuzz
 
       - name: Test
         run: dune runtest
@@ -65,7 +65,7 @@ jobs:
         run: opam install -y . --deps-only --with-test
 
       - name: Build
-        run: dune build @install
+        run: dune build @install @fuzz
 
       - name: Test
         run: dune runtest
@@ -91,7 +91,7 @@ jobs:
           opam install ${{ matrix.solver }}
 
       - name: Build
-        run: dune build @install
+        run: dune build @install @fuzz
 
       - name: Test
         run: dune runtest
@@ -117,7 +117,7 @@ jobs:
 
       - name: Build and test
         run: |
-          dune build @install
+          dune build @install @fuzz
           dune runtest
 
       - name: Benchmarks

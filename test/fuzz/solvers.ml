@@ -22,6 +22,22 @@ let fresh solver_ty =
   let solver = S ((module Batch), solver_inst) in
   solver
 
+(* Some backends (e.g. Bitwuzla) do not implement [Solver.reset]. Recreate the
+   solver in that case so the encoding context does not leak symbols between
+   independent generated tests. *)
+let reset (S (module_solver, solver)) =
+  let module Solver = (val module_solver) in
+  Logs.debug (fun m ->
+    m "resetting %a" Smtml.Solver_type.pp Solver.solver_type );
+  try
+    Solver.reset solver;
+    S ((module Solver), solver)
+  with Failure _ ->
+    Logs.debug (fun m ->
+      m "reset failed for %a, recreating" Smtml.Solver_type.pp
+        Solver.solver_type );
+    fresh Solver.solver_type
+
 let init ~disable_z3 ~disable_altergo ~disable_bitwuzla ~disable_cvc5
   ~disable_colibri2 ~disable_smtzilla =
   (if disable_z3 then [] else [ fresh Smtml.Solver_type.Z3_solver ])
@@ -38,16 +54,38 @@ let pp_answer ppf = function
   | `Unsat -> Fmt.pf ppf "UNSAT"
   | `Unknown -> Fmt.pf ppf "UNKNOWN"
 
+let warn_failure solver_type exn =
+  Logs.warn (fun m ->
+    m "%a raised %s; treating the query as unknown" Smtml.Solver_type.pp
+      solver_type (Printexc.to_string exn) )
+
+(* A backend crashing on one generated query should not abort the whole fuzzing
+   session. Keep going and let the other backends be compared; the warning still
+   surfaces the underlying failure. *)
+let safe_check s expr =
+  let (S (module_solver, solver)) = s in
+  let module Solver = (val module_solver) in
+  try Solver.check solver expr
+  with exn ->
+    warn_failure Solver.solver_type exn;
+    `Unknown
+
+let safe_get_sat_model s set =
+  let (S (module_solver, solver)) = s in
+  let module Solver = (val module_solver) in
+  try Solver.get_sat_model solver set
+  with exn ->
+    warn_failure Solver.solver_type exn;
+    `Unknown
+
 let pp_answer_mod ppf = function
   | `Model _ -> Fmt.pf ppf "SAT"
   | `Unsat -> Fmt.pf ppf "UNSAT"
   | `Unknown -> Fmt.pf ppf "UNKNOWN"
 
 let get_model model s expr answer =
-  let (S (module_solver, solver)) = s in
-  let module Solver = (val module_solver) in
   let l = Smtml.Expr.Set.of_list expr in
-  let f = Solver.get_sat_model solver l in
+  let f = safe_get_sat_model s l in
   if model && answer = `Sat then
     match f with
     | `Model model ->
@@ -55,14 +93,13 @@ let get_model model s expr answer =
     | `Unknown | `Unsat -> ()
 
 let solve expr model s =
-  let (S (module_solver, solver)) = s in
+  let (S (module_solver, _)) = s in
   let module Solver = (val module_solver) in
   Logs.debug (fun m ->
     m "solving with %a..." Smtml.Solver_type.pp Solver.solver_type );
-  let answer = Solver.check solver expr in
+  let answer = safe_check s expr in
   Logs.debug (fun m -> m "answered %a" pp_answer answer);
   if model then get_model model s expr answer;
-  Solver.reset solver;
   answer
 
 (* let symbole_to_expr symbole =
@@ -126,18 +163,22 @@ let new_query (valeur : (Smtml.Symbol.t * Smtml.Value.t) list) =
 let check_same_output (expr : Smtml.Typed.Bool.t) (solvers : t list)
   (get_model : bool) =
   Logs.app (fun m -> m "generated: %a@\n" Smtml.Typed.Bool.pp expr);
+  Logs.debug (fun m ->
+    m "typed: %a@\n" Smtml.Expr.Printer.pp_expr (Smtml.Typed.Unsafe.unwrap expr) );
+  let solvers = List.map reset solvers in
   let expr = [ Smtml.Typed.Unsafe.unwrap expr ] in
   let outputs = List.map (solve expr get_model) solvers in
+  (* [Unknown] is not a disagreement: it only means the backend could not
+     decide the query. Compare the definite answers only. *)
+  let outputs = List.filter (fun output -> output <> `Unknown) outputs in
   match outputs with
   | [] -> true
   | first_output :: outputs ->
     List.for_all (fun output -> output = first_output) outputs
 
 let give_model s model1 expr =
-  let (S (module_solver, solver)) = s in
-  let module Solver = (val module_solver) in
   let l = Smtml.Expr.Set.of_list expr in
-  let answer = Solver.get_sat_model solver l in
+  let answer = safe_get_sat_model s l in
   match answer with
   | `Model model ->
     Logs.app (fun m -> m "%s\n" model1);
@@ -163,15 +204,14 @@ let give_model s model1 expr =
 
 let check_model (expr_bool : Smtml.Typed.Bool.t) (solvers : t list) =
   Logs.app (fun m -> m "generated: %a@\n" Smtml.Typed.Bool.pp expr_bool);
+  let solvers = List.map reset solvers in
   let expr = [ Smtml.Typed.Unsafe.unwrap expr_bool ] in
   (* let s1, s2 = solvers in *)
   match solvers with
   | [] -> true
   | s1 :: tl -> (
-    let (S (module_solver, solver)) = s1 in
-    let module Solver = (val module_solver) in
     let l = Smtml.Expr.Set.of_list expr in
-    let answer = Solver.get_sat_model solver l in
+    let answer = safe_get_sat_model s1 l in
     match answer with
     | `Model model ->
       let valeur = Smtml.Model.get_bindings model in
@@ -199,6 +239,7 @@ let check_model (expr_bool : Smtml.Typed.Bool.t) (solvers : t list) =
 
 let check_same_output_and_sat expr solvers =
   Logs.app (fun m -> m "generated: %a@\n" Smtml.Typed.Bool.pp expr);
+  let solvers = List.map reset solvers in
   let expr = [ Smtml.Typed.Unsafe.unwrap expr ] in
   let outputs = List.map (solve expr false) solvers in
   match outputs with

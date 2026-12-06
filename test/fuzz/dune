@@ -1,5 +1,5 @@
 (executable
- (public_name main)
+ (name main)
  (modules
   cli
   cmd_print_parse
@@ -26,3 +26,10 @@
   str
   unix
   zarith))
+
+; Compile the fuzzer with `dune build @fuzz` without installing it.
+
+(rule
+ (alias fuzz)
+ (deps main.exe)
+ (action (progn)))

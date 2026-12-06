@@ -33,9 +33,20 @@ let symbol_gen ty names =
   |> List.map (fun n -> Crowbar.const (Smtml.Symbol.make_const ty n))
   |> Crowbar.choose
 
+(* Each generated expression gets a fresh namespace. Some backends (e.g. cvc5)
+   keep symbol names alive across [Solver.reset], so reusing a name with another
+   sort would otherwise make the encoder fail. *)
+let fresh_prefix =
+  let counter = ref 0 in
+  fun () ->
+    let n = !counter in
+    incr counter;
+    Fmt.str "g%d_" n
+
 let state theory =
   (* this should be updated when generating new king of symbols *)
   let aux theory =
+    let prefix = fresh_prefix () in
     (* we need at least one element per bucket *)
     let bucket_number = 5 in
     let* name1 = gen_name in
@@ -44,9 +55,14 @@ let state theory =
     let* name4 = gen_name in
     let* name5 = gen_name in
     let* names = list gen_name in
+    let names = List.map (fun name -> prefix ^ name) names in
     let names =
-      ("a" ^ name1) :: ("b" ^ name2) :: ("c" ^ name3) :: ("d" ^ name4)
-      :: ("e" ^ name5) :: names
+      ("a" ^ prefix ^ name1)
+      :: ("b" ^ prefix ^ name2)
+      :: ("c" ^ prefix ^ name3)
+      :: ("d" ^ prefix ^ name4)
+      :: ("e" ^ prefix ^ name5)
+      :: names
     in
     let names = List.sort_uniq String.compare names in
     (* Printf.printf "après %d\n%!" __LINE__; *)

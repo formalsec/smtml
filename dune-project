@@ -109,6 +109,7 @@
   (odoc :with-doc)
   (sherlodoc :with-doc)
   ;; Test dependencies
+  (afl-persistent :with-test)
   (alcotest :with-test)
   (bisect_ppx
    (and

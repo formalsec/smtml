@@ -43,6 +43,7 @@ depends: [
   "zarith" {>= "1.5"}
   "odoc" {with-doc}
   "sherlodoc" {with-doc}
+  "afl-persistent" {with-test}
   "alcotest" {with-test}
   "bisect_ppx" {with-dev-setup & >= "2.5.0"}
   "ocamlformat" {>= "0.30.0" & with-dev-setup}
