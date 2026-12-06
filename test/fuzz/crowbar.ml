@@ -1,3 +1,7 @@
+(* SPDX-License-Identifier: MIT *)
+(* Copyright (C) 2023-2026 formalsec *)
+(* Written by the Smtml programmers *)
+
 let default_seed () =
   let state = Random.State.make_self_init () in
   Random.State.int64 state Int64.max_int

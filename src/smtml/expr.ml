@@ -308,7 +308,10 @@ let rec pp_with ~printer fmt (hte : t) =
   | Binder (b, vars, e) ->
     let pp_var fmt v =
       match view v with
-      | Symbol s -> Fmt.pf fmt "(%a %a)" Symbol.pp s Ty.pp (Symbol.type_of s)
+      | Symbol s ->
+        let ty = Symbol.type_of s in
+        if Ty.equal Ty_none ty then Fmt.pf fmt "%a" Symbol.pp s
+        else Fmt.pf fmt "(%a %a)" Symbol.pp s Ty.pp ty
       | _ -> pp_with ~printer fmt v
     in
     Fmt.pf fmt "@[<hov 1>(%a@ (%a)@ %a)@]" Binder.pp b
