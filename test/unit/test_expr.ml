@@ -1072,6 +1072,7 @@ let test_printer_wasm_ops () =
   let c32 n = Expr.value (Bitv (Bitvector.make (Z.of_int n) 32)) in
   let c64 n = Expr.value (Bitv (Bitvector.make (Z.of_int n) 64)) in
   let x32 = sym b32 "x32" in
+  let vx32 = Expr.symbol (Symbol.make_var b32 "x32") in
   let y32 = sym b32 "y32" in
   let x64 = sym b64 "x64" in
   let y64 = sym b64 "y64" in
@@ -1093,6 +1094,7 @@ let test_printer_wasm_ops () =
   let p = sym Ty_bool "p" in
   let q = sym Ty_bool "q" in
   roundtrip "implies" (Expr.binop Ty_bool Implies p q);
+  roundtrip "implies identifier" (sym Ty_bool "implies");
   roundtrip "i32.ctz" (Expr.unop b32 Ctz x32);
   roundtrip "i64.ctz" (Expr.unop b64 Ctz x64);
   roundtrip "f32.isNormal" (Expr.unop f32 Is_normal fx);
@@ -1103,8 +1105,8 @@ let test_printer_wasm_ops () =
   roundtrip "f32.isZero" (Expr.unop f32 Is_zero fx);
   roundtrip "f64.isNormal" (Expr.unop f64 Is_normal gx);
   roundtrip "f64.isZero" (Expr.unop f64 Is_zero gx);
-  roundtrip "forall" (Expr.forall [ x32 ] (Expr.relop b32 Lt x32 y32));
-  roundtrip "exists" (Expr.exists [ x32 ] (Expr.relop b32 Lt x32 y32))
+  roundtrip "forall" (Expr.forall [ vx32 ] (Expr.relop b32 Lt vx32 y32));
+  roundtrip "exists" (Expr.exists [ vx32 ] (Expr.relop b32 Lt vx32 y32))
 
 let () =
   Alcotest.run "Expression unit tests"
