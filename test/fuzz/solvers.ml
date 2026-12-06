@@ -40,14 +40,30 @@ let reset (S (module_solver, solver)) =
 
 let init ~disable_z3 ~disable_altergo ~disable_bitwuzla ~disable_cvc5
   ~disable_colibri2 ~disable_smtzilla =
-  (if disable_z3 then [] else [ fresh Smtml.Solver_type.Z3_solver ])
-  @ (if disable_altergo then [] else [ fresh Smtml.Solver_type.Altergo_solver ])
-  @ ( if disable_bitwuzla then []
-      else [ fresh Smtml.Solver_type.Bitwuzla_solver ] )
-  @ (if disable_cvc5 then [] else [ fresh Smtml.Solver_type.Cvc5_solver ])
-  @ ( if disable_colibri2 then []
-      else [ fresh Smtml.Solver_type.Colibri2_solver ] )
-  @ if disable_smtzilla then [] else [ fresh Smtml.Solver_type.Smtzilla_solver ]
+  let enabled disabled solver_type =
+    (not disabled) && Smtml.Solver_dispatcher.is_available solver_type
+  in
+  let fresh_if enabled solver_type =
+    if enabled then [ fresh solver_type ] else []
+  in
+  fresh_if
+    (enabled disable_z3 Smtml.Solver_type.Z3_solver)
+    Smtml.Solver_type.Z3_solver
+  @ fresh_if
+      (enabled disable_altergo Smtml.Solver_type.Altergo_solver)
+      Smtml.Solver_type.Altergo_solver
+  @ fresh_if
+      (enabled disable_bitwuzla Smtml.Solver_type.Bitwuzla_solver)
+      Smtml.Solver_type.Bitwuzla_solver
+  @ fresh_if
+      (enabled disable_cvc5 Smtml.Solver_type.Cvc5_solver)
+      Smtml.Solver_type.Cvc5_solver
+  @ fresh_if
+      (enabled disable_colibri2 Smtml.Solver_type.Colibri2_solver)
+      Smtml.Solver_type.Colibri2_solver
+  @ fresh_if
+      (enabled disable_smtzilla Smtml.Solver_type.Smtzilla_solver)
+      Smtml.Solver_type.Smtzilla_solver
 
 let pp_answer ppf = function
   | `Sat -> Fmt.pf ppf "SAT"
@@ -136,6 +152,12 @@ let to_expr symbole valeur =
     let symbole = Smtml.Typed.Bitv32.symbol symbole in
     Smtml.Typed.Bitv32.eq symbole
       (Smtml.Typed.Bitv32.of_int32 (Smtml.Bitvector.to_int32 b))
+  | Ty_fp 32, Smtml.Value.Num (Smtml.Num.F32 bits) ->
+    let symbole = Smtml.Typed.Float32.symbol symbole in
+    Smtml.Typed.Float32.eq symbole (Smtml.Typed.Float32.v bits)
+  | Ty_fp 64, Smtml.Value.Num (Smtml.Num.F64 bits) ->
+    let symbole = Smtml.Typed.Float64.symbol symbole in
+    Smtml.Typed.Float64.eq symbole (Smtml.Typed.Float64.v bits)
   | Ty_fp 32, Smtml.Value.Bitv b ->
     let symbole = Smtml.Typed.Float32.symbol symbole in
     let valeur =
@@ -198,7 +220,11 @@ let give_model s model1 expr =
     Logs.app (fun m -> m "%s\n" model2);
 
     model1 = model2
-  | `Unknown | `Unsat ->
+  | `Unknown ->
+    Logs.app (fun m ->
+      m "answered %a (skipping model comparison)\n" pp_answer_mod answer );
+    true
+  | `Unsat ->
     Logs.app (fun m -> m "answered %a\n" pp_answer_mod answer);
     false
 

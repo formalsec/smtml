@@ -81,7 +81,13 @@ let int_expr (state : State.t) =
     let int_pow_expr =
       let+ base = int_expr
       and+ exp = range 32 in
-      Smtml.Typed.Int.pow base (Smtml.Typed.Int.v (Z.of_int exp))
+      let skip_constant_power =
+        match Smtml.Expr.view (Smtml.Typed.Unsafe.unwrap base) with
+        | Smtml.Expr.Val (Smtml.Value.Int z) -> Z.numbits z * exp > 4096
+        | _ -> false
+      in
+      if skip_constant_power then Smtml.Typed.Int.v Z.one
+      else Smtml.Typed.Int.pow base (Smtml.Typed.Int.v (Z.of_int exp))
     in
 
     choose_
@@ -92,6 +98,36 @@ let int_expr (state : State.t) =
       ; (symbol_int state, 5)
       ; (gen_int_nbr, 2)
       ] )
+
+(* Linear integers for QF_LIA/LIA: no multiplication, division, remainder or
+   exponentiation. *)
+let linear_int_expr (state : State.t) =
+  fix (fun int_expr ->
+    let int_bin_expr =
+      let* op =
+        choose [ const Smtml.Typed.Int.add; const Smtml.Typed.Int.sub ]
+      in
+      let+ left = int_expr
+      and+ right = int_expr in
+      op left right
+    in
+    let int_unop_expr =
+      let+ expr = int_expr in
+      Smtml.Typed.Int.neg expr
+    in
+    choose_
+      [ (const (Smtml.Typed.Int.v Z.zero), 1)
+      ; (int_bin_expr, 100)
+      ; (int_unop_expr, 20)
+      ; (symbol_int state, 5)
+      ; (gen_int_nbr, 2)
+      ] )
+
+let linear_int_bool_bin state =
+  let+ op = Op.int_bool_bin
+  and+ left = linear_int_expr state
+  and+ right = linear_int_expr state in
+  op left right
 
 (* BV32 *)
 let rec bv32_expr (state : State.t) =
@@ -320,8 +356,9 @@ let rec boolean_expr (state : State.t) =
         else l
       in
       let l =
-        if Theory.has_qf_lia theory || Theory.has_lia theory then
-          l @ [ (int_bool_bin, 100) ]
+        if Theory.has_all theory then l @ [ (int_bool_bin, 10) ]
+        else if Theory.has_qf_lia theory || Theory.has_lia theory then
+          l @ [ (linear_int_bool_bin state, 100) ]
         else l
       in
       if Theory.has_all theory || Theory.has_lia theory then
@@ -331,26 +368,42 @@ let rec boolean_expr (state : State.t) =
     choose_ (get_expr_allows state) )
 
 and gen_quantifier f symbol_type state =
-  let* x =
+  let* ty, sym =
     match symbol_type with
     | Bool ->
-      let* s = symbol_bool state in
-      const (Smtml.Typed.Unsafe.unwrap s)
+      let+ s = symbol_bool state in
+      (Smtml.Ty.Ty_bool, Smtml.Typed.Unsafe.unwrap s)
     | Bv32 ->
-      let* s = symbol_bv32_ state in
-      const (Smtml.Typed.Unsafe.unwrap s)
+      let+ s = symbol_bv32_ state in
+      (Smtml.Ty.Ty_bitv 32, Smtml.Typed.Unsafe.unwrap s)
     | F32 ->
-      let* s = symbol_f32 state in
-      const (Smtml.Typed.Unsafe.unwrap s)
+      let+ s = symbol_f32 state in
+      (Smtml.Ty.Ty_fp 32, Smtml.Typed.Unsafe.unwrap s)
     | F64 ->
-      let* s = symbol_f64 state in
-      const (Smtml.Typed.Unsafe.unwrap s)
+      let+ s = symbol_f64 state in
+      (Smtml.Ty.Ty_fp 64, Smtml.Typed.Unsafe.unwrap s)
     | Int ->
-      let* s = symbol_int state in
-      const (Smtml.Typed.Unsafe.unwrap s)
+      let+ s = symbol_int state in
+      (Smtml.Ty.Ty_int, Smtml.Typed.Unsafe.unwrap s)
+  in
+  let name =
+    match Smtml.Expr.view sym with
+    | Smtml.Expr.Symbol s -> Smtml.Symbol.to_string s
+    | _ -> assert false
+  in
+  let var = Smtml.Symbol.make_var ty name in
+  let var_expr = Smtml.Expr.symbol var in
+  let state =
+    match ty with
+    | Ty_bool -> { state with State.bool_names = const var }
+    | Ty_bitv 32 -> { state with State.bv32_names = const var }
+    | Ty_fp 32 -> { state with State.float32_names = const var }
+    | Ty_fp 64 -> { state with State.float64_names = const var }
+    | Ty_int -> { state with State.int_names = const var }
+    | _ -> assert false
   in
   let* expr = boolean_expr state in
-  let expr = f [ x ] (Smtml.Typed.Unsafe.unwrap expr) in
+  let expr = f [ var_expr ] (Smtml.Typed.Unsafe.unwrap expr) in
   let expr = Smtml.Typed.Unsafe.wrap expr in
   const expr
 
