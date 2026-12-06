@@ -1088,7 +1088,23 @@ let test_printer_wasm_ops () =
   roundtrip "fp.min" (Expr.binop f32 Fp_min fx fy);
   roundtrip "fp.max" (Expr.binop f32 Fp_max fy fx);
   roundtrip "fp.min64" (Expr.binop f64 Fp_min gx gy);
-  roundtrip "fp.max64" (Expr.binop f64 Fp_max gy gx)
+  roundtrip "fp.max64" (Expr.binop f64 Fp_max gy gx);
+  (* Operators emitted by the printer but previously missing from the lexer. *)
+  let p = sym Ty_bool "p" in
+  let q = sym Ty_bool "q" in
+  roundtrip "implies" (Expr.binop Ty_bool Implies p q);
+  roundtrip "i32.ctz" (Expr.unop b32 Ctz x32);
+  roundtrip "i64.ctz" (Expr.unop b64 Ctz x64);
+  roundtrip "f32.isNormal" (Expr.unop f32 Is_normal fx);
+  roundtrip "f32.isSubnormal" (Expr.unop f32 Is_subnormal fx);
+  roundtrip "f32.isNegative" (Expr.unop f32 Is_negative fx);
+  roundtrip "f32.isPositive" (Expr.unop f32 Is_positive fx);
+  roundtrip "f32.isInfinite" (Expr.unop f32 Is_infinite fx);
+  roundtrip "f32.isZero" (Expr.unop f32 Is_zero fx);
+  roundtrip "f64.isNormal" (Expr.unop f64 Is_normal gx);
+  roundtrip "f64.isZero" (Expr.unop f64 Is_zero gx);
+  roundtrip "forall" (Expr.forall [ x32 ] (Expr.relop b32 Lt x32 y32));
+  roundtrip "exists" (Expr.exists [ x32 ] (Expr.relop b32 Lt x32 y32))
 
 let () =
   Alcotest.run "Expression unit tests"
