@@ -9,8 +9,17 @@ open Ty
 open Expr
 
 let symbol_of_env env x =
-  let ty = match Env.find_opt x env with None -> Ty_none | Some ty -> ty in
-  Expr.symbol (Symbol.make_const ty x)
+  match Env.find_opt x env with
+  | Some sym -> sym
+  | None -> Symbol.make_const Ty_none x
+
+let var_symbol_of_env env x =
+  let ty =
+    match Env.find_opt x env with Some sym -> Symbol.type_of sym | None -> Ty_none
+  in
+  Symbol.make_var ty x
+
+let bind_var env sym = Env.add (Symbol.to_string sym) sym env
 %}
 
 %token PTR
@@ -63,14 +72,16 @@ let sexpr_with_decls :=
   | e = sexpr; { fun env -> e env }
 
 let declaration :=
-  LPAREN; LET_CONST; x = SYMBOL; t = TYPE; RPAREN; { fun env -> Env.add x t env }
+  LPAREN; LET_CONST; x = SYMBOL; t = TYPE; RPAREN;
+    { fun env -> Env.add x (Symbol.make_const t x) env }
 
 let stmt :=
   | LPAREN; LET_CONST; x = SYMBOL; t = TYPE; RPAREN;
     {
       fun env ->
-        ( Ast.Declare_const { id = Symbol.make_const t x; sort = Symbol.make_const t x }
-        , Env.add x t env )
+        let sym = Symbol.make_const t x in
+        ( Ast.Declare_const { id = sym; sort = sym }
+        , Env.add x sym env )
     }
   | LPAREN; ASSERT; e = sexpr; RPAREN;
     { fun env -> (Ast.Assert (e env), env) }
@@ -81,13 +92,7 @@ let stmt :=
   | LPAREN; SET_LOGIC; l = LOGIC; RPAREN; { fun env -> (Ast.Set_logic l, env) }
 
 let sexpr :=
-  | x = SYMBOL;
-    {
-      fun env ->
-        match Env.find_opt x env with
-        | None -> Expr.symbol (Symbol.make_const Ty_none x)
-        | Some v -> Expr.symbol (Symbol.make_const v x)
-    }
+  | x = SYMBOL; { fun env -> Expr.symbol (symbol_of_env env x) }
   | c = spec_constant; { fun _env -> value c }
   | LPAREN; op = paren_op; RPAREN; { op }
 
@@ -96,12 +101,19 @@ let paren_op :=
     { fun env -> Expr.ptr (Int32.of_int (Z.to_int x)) (offset env) }
   | FORALL; LPAREN; vars = list(SYMBOL); RPAREN; e = sexpr;
     { fun env ->
-        let vars = List.map (symbol_of_env env) vars in
-        Expr.forall vars (e env) }
+        let vars = List.map (var_symbol_of_env env) vars in
+        let env = List.fold_left bind_var env vars in
+        Expr.forall (List.map Expr.symbol vars) (e env) }
   | EXISTS; LPAREN; vars = list(SYMBOL); RPAREN; e = sexpr;
     { fun env ->
-        let vars = List.map (symbol_of_env env) vars in
-        Expr.exists vars (e env) }
+        let vars = List.map (var_symbol_of_env env) vars in
+        let env = List.fold_left bind_var env vars in
+        Expr.exists (List.map Expr.symbol vars) (e env) }
+  | x = SYMBOL; e1 = sexpr; e2 = sexpr;
+    { fun env ->
+        if String.equal x "implies" then
+          Expr.binop Ty_bool Implies (e1 env) (e2 env)
+        else Fmt.failwith "Unsupported operator symbol '%s'" x }
   | (ty, op) = UNARY; e = sexpr; { fun env -> Expr.unop ty op (e env) }
   | (ty, op) = FAKE_BINARY; n = NUM; e = sexpr;
     { fun env ->
