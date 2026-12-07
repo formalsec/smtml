@@ -356,6 +356,9 @@ module Term = struct
 
   let match_ ?loc:_ = assert false
 
+  (* Required by Dolmen's SMT-LIB 2.6 parser since dolmen 0.11. *)
+  let as_ ?loc:_ _ _ _ = Fmt.failwith "Unsupported: (as ...) annotations"
+
   let sexpr ?loc:_ = assert false
 
   let annot ?loc:_ = assert false
@@ -423,9 +426,15 @@ module Statement = struct
 
   let get_unsat_assumptions ?loc:_ () = assert false
 
-  let get_info ?loc:_ info = Get_info info
+  (* Since dolmen 0.11, info and option names are terms (keywords). *)
+  let keyword (t : Term.t) =
+    match Expr.view t with
+    | Symbol { name = Simple name; _ } -> name
+    | _ -> Fmt.str "%a" Expr.pp t
 
-  let get_option ?loc:_ opt = Get_option opt
+  let get_info ?loc:_ info = Get_info (keyword info)
+
+  let get_option ?loc:_ opt = Get_option (keyword opt)
 
   let echo ?loc:_ x = Echo x
 

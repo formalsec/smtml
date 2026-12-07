@@ -4,10 +4,8 @@
 
 module M = struct
   module A = Colibri2_stdlib.Std.A
-  module LRA = Colibri2_theories_LRA
   module Scheduler = Colibri2_solver.Scheduler
   module Context = Colibri2_stdlib.Context
-  module Uninterp = Colibri2_theories_quantifiers.Uninterp
   module Ground = Colibri2_core.Ground
   module IArray = Colibri2_popop_lib.IArray
   module Egraph = Colibri2_core.Egraph
@@ -54,29 +52,9 @@ module M = struct
     type optimizer
 
     module Solver = struct
-      let default_theories =
-        [ Colibri2_theories_bool.Ite.th_register
-        ; Colibri2_theories_bool.Boolean.th_register
-        ; Colibri2_theories_bool.Equality.th_register
-        ; Colibri2_theories_adt.Adt.th_register
-        ; Colibri2_theories_array.Array.th_register
-        ; Colibri2_theories_fp.Fp.th_register
-        ; Colibri2_theories_LRA.LRA.th_register
-        ; Colibri2_theories_nseq.NSeq.th_register
-        ; Colibri2_theories_quantifiers.Quantifier.th_register
-        ; Colibri2_theories_quantifiers.Uninterp.th_register
-          (* ; Colibri2_theories_Dseq.Init.th_register *)
-        ]
-
       let mk_scheduler () =
         let scheduler = Scheduler.new_solver ~learning:false () in
-        Scheduler.init_theories
-          ~theories:
-            ( Colibri2_theories_bool.Boolean.th_register
-            :: Colibri2_theories_bool.Equality.th_register
-            :: Colibri2_theories_bool.Ite.th_register
-            :: Colibri2_theories_LRA.LRA.th_register
-            :: Colibri2_theories_fp.Fp.th_register :: default_theories )
+        Scheduler.init_theories ~theories:Colibri2_default_theories.theories
           scheduler;
         scheduler
 
@@ -154,65 +132,42 @@ module M = struct
         Scheduler.add_assertion s.scheduler (fun d ->
           List.iter (fun e -> new_assertion d e) es )
 
-      let default_dvalue (ty : DTy.t) =
-        match ty with
-        | { ty_descr = TyApp ({ builtin = DBuiltin.Prop; _ }, _); _ } ->
-          DM.Bool.mk false
-        | { ty_descr = TyApp ({ builtin = DBuiltin.Int; _ }, _); _ } ->
-          DM.Int.mk Z.zero
-        | { ty_descr = TyApp ({ builtin = DBuiltin.Real; _ }, _); _ } ->
-          DM.Real.mk Q.zero
-        | { ty_descr = TyApp ({ builtin = DBuiltin.Bitv n; _ }, _); _ } ->
-          DM.Bitv.mk n Z.zero
-        | _ ->
-          Fmt.failwith "%s: no default value for type %a" __FUNCTION__ DTy.print
-            ty
-
       let rec cvalue_to_dvalue (ty : DTy.t) v =
         match ty with
-        | { ty_descr = TyApp ({ builtin = DBuiltin.Prop; _ }, _); _ } -> (
+        | { ty_descr = TyApp ({ builtin = DBuiltin.Prop T; _ }, _); _ } -> (
           match C2V.value Colibri2_theories_bool.Boolean.BoolValue.key v with
           | Some b -> DM.Bool.mk b
           | None -> assert false )
-        | { ty_descr = TyApp ({ builtin = DBuiltin.Int; _ }, _); _ } -> (
+        | { ty_descr = TyApp ({ builtin = DBuiltin.Arith Int; _ }, _); _ } -> (
           match C2V.value Colibri2_theories_LRA.RealValue.key v with
           | Some a when A.is_integer a -> DM.Int.mk (A.to_z a)
           | _ -> assert false )
-        | { ty_descr = TyApp ({ builtin = DBuiltin.Real; _ }, _); _ } -> (
+        | { ty_descr = TyApp ({ builtin = DBuiltin.Arith Real; _ }, _); _ } -> (
           match C2V.value Colibri2_theories_LRA.RealValue.key v with
           | Some a -> DM.Real.mk (Colibri2_stdlib.Std.Q.to_q (A.floor_q a))
           | _ -> assert false )
-        | { ty_descr = TyApp ({ builtin = DBuiltin.Bitv n; _ }, _); _ } -> (
+        | { ty_descr = TyApp ({ builtin = DBuiltin.Bitv (T { n }); _ }, _); _ }
+          -> (
           match C2V.value Colibri2_theories_LRA.RealValue.key v with
           | Some a -> DM.Bitv.mk n (A.to_z a)
           | _ -> assert false )
-        | { ty_descr = TyApp ({ builtin = DBuiltin.Float _; _ }, _); _ } -> (
+        | { ty_descr = TyApp ({ builtin = DBuiltin.Float (T _); _ }, _); _ }
+          -> (
           match C2V.value Colibri2_theories_fp.Fp_value.key v with
-          | Some f -> DM.Fp.mk f
+          | Some f ->
+            let module F = Colibri2_theories_fp.F in
+            DM.Fp.mk (Farith.F.of_bits ~mw:(F.mw f) ~ew:(F.ew f) (F.to_bits f))
           | _ -> assert false )
         | { ty_descr =
-              TyApp ({ builtin = DBuiltin.Array; _ }, [ idx_ty; elem_ty ])
+              TyApp ({ builtin = DBuiltin.Array T; _ }, [ idx_ty; elem_ty ])
           ; _
           } -> (
-          let module Array_value = Colibri2_theories_array.Array_value in
-          let module NSeqValue = Colibri2_theories_nseq.Common.NSeqValue in
-          (* Colibri2 represents array models in different ways, either as
-             arrays or as "unbounded" sequences. *)
-          match C2V.value NSeqValue.key v with
-          | Some { vals; other; _ } ->
-            let default =
-              match other with
-              | Some other -> cvalue_to_dvalue elem_ty other
-              | None -> default_dvalue elem_ty
-            in
-            mk_array idx_ty elem_ty default vals
-          | None -> (
-            let (C2V.Value (kind, av)) = C2V.kind v in
-            match C2V.Kind.Eq.eq_type kind Array_value.ArrayModelVal.key with
-            | Colibri2_stdlib.Std.Poly.Eq ->
-              let default, vals = Array_value.get_values av in
-              mk_array idx_ty elem_ty (cvalue_to_dvalue elem_ty default) vals
-            | Neq -> assert false ) )
+          let module Dseq_array_value = Colibri2_theories_Dseq.Dseq_array_value
+          in
+          match C2V.value Dseq_array_value.key v with
+          | Some { default; map; _ } ->
+            mk_array idx_ty elem_ty (cvalue_to_dvalue elem_ty default) map
+          | None -> assert false )
         | _ -> assert false
 
       and mk_array idx_ty elem_ty default vals =

@@ -24,9 +24,9 @@ depends: [
   "dune" {>= "3.20"}
   "dune-build-info" {>= "3.20"}
   "dune-site" {>= "3.20"}
-  "dolmen" {>= "0.10" & < "0.11"}
-  "dolmen_type" {>= "0.10"}
-  "dolmen_model" {>= "0.10"}
+  "dolmen" {>= "0.11" & < "0.12"}
+  "dolmen_type" {>= "0.11" & < "0.12"}
+  "dolmen_model" {>= "0.11" & < "0.12"}
   "fmt" {>= "0.8.7"}
   "fpath"
   "farith"
@@ -60,10 +60,10 @@ depends: [
 ]
 depopts: ["alt-ergo-lib" "bitwuzla-cxx" "colibri2" "cvc5" "z3"]
 conflicts: [
-  "alt-ergo-lib" {< "2.6.2"}
+  "alt-ergo-lib" {< "2.7.0"}
   "bitwuzla-cxx" {< "0.6.0"}
-  "colibri2" {< "0.6" | >= "0.7.1"}
-  "colibrilib" {< "0.6" | >= "0.7.1"}
+  "colibri2" {< "0.7.1"}
+  "colibrilib" {< "0.7.1"}
   "cvc5" {< "1.3.0-3"}
   "z3" {< "5.0.0"}
 ]
@@ -92,3 +92,6 @@ x-maintenance-intent: [
   "(latest).(latest-4).(latest)"
 ]
 available: arch != "arm32" & arch != "x86_32"
+pin-depends: [
+  ["alt-ergo-lib.dev" "git+https://github.com/OCamlPro/alt-ergo.git#next"]
+]

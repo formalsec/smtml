@@ -145,10 +145,8 @@ module DolmenIntf = struct
 
   let int_of_term (t : DTerm.t) =
     match t.term_descr with
-    | Cst { builtin = DBuiltin.Bitvec i; _ } ->
-      (* There may be a proper alternative to int_of_string somewhere,
-         since its hidden by prelude. *)
-      Z.to_int (Z.of_string i)
+    | Cst { builtin = DBuiltin.Bitv (Binary_lit bits); _ } ->
+      Z.to_int (Z.of_string_base 2 bits)
     | _ ->
       Fmt.failwith
         {|int_of_term: expected a term that is an integer constant, instead got: %a|}
@@ -165,9 +163,11 @@ module DolmenIntf = struct
 
     let rec to_ety (ty : DTy.t) : Ty.t =
       match ty with
-      | { ty_descr = TyApp ({ builtin = DBuiltin.Int; _ }, _); _ } -> Ty_int
-      | { ty_descr = TyApp ({ builtin = DBuiltin.Real; _ }, _); _ } -> Ty_real
-      | { ty_descr = TyApp ({ builtin = DBuiltin.Prop; _ }, _); _ } -> Ty_bool
+      | { ty_descr = TyApp ({ builtin = DBuiltin.Arith Int; _ }, _); _ } ->
+        Ty_int
+      | { ty_descr = TyApp ({ builtin = DBuiltin.Arith Real; _ }, _); _ } ->
+        Ty_real
+      | { ty_descr = TyApp ({ builtin = DBuiltin.Prop T; _ }, _); _ } -> Ty_bool
       | { ty_descr =
             TyApp
               ( { builtin = DBuiltin.Base
@@ -178,14 +178,21 @@ module DolmenIntf = struct
         ; _
         } ->
         Ty_str
-      | { ty_descr = TyApp ({ builtin = DBuiltin.Bitv n; _ }, _); _ } ->
+      | { ty_descr = TyApp ({ builtin = DBuiltin.Bitv (T { n }); _ }, _); _ } ->
         Ty_bitv n
-      | { ty_descr = TyApp ({ builtin = DBuiltin.Float (8, 24); _ }, _); _ } ->
+      | { ty_descr =
+            TyApp ({ builtin = DBuiltin.Float (T { e = 8; s = 24 }); _ }, _)
+        ; _
+        } ->
         Ty_fp 32
-      | { ty_descr = TyApp ({ builtin = DBuiltin.Float (11, 53); _ }, _); _ } ->
+      | { ty_descr =
+            TyApp ({ builtin = DBuiltin.Float (T { e = 11; s = 53 }); _ }, _)
+        ; _
+        } ->
         Ty_fp 64
-      | { ty_descr = TyApp ({ builtin = DBuiltin.Array; _ }, [ idx; elem ]); _ }
-        ->
+      | { ty_descr = TyApp ({ builtin = DBuiltin.Array T; _ }, [ idx; elem ])
+        ; _
+        } ->
         Ty_array (to_ety idx, to_ety elem)
       | _ -> Fmt.failwith {|Unsupported dolmen type "%a"|} DTy.print ty
   end
@@ -329,7 +336,7 @@ module DolmenIntf = struct
 
     let lognot = DTerm.Bitv.not
 
-    let to_int ~signed:_ = DTerm.Bitv.to_nat
+    let to_int ~signed = DTerm.Bitv.to_int ~signed
 
     let div = DTerm.Bitv.sdiv
 
@@ -483,9 +490,7 @@ module DolmenIntf = struct
 
     let store = DTerm.Array.store
 
-    (* Currently not supported in Alt-Ergo and Colibri2, but it will be soon
-       (at least in Colibri2) *)
-    let const = None
+    let const = Some DTerm.Array.const
   end
 
   module Adt = struct
@@ -528,15 +533,15 @@ module DolmenIntf = struct
 
     let get_defval (c : DTerm.Const.t) : DM.Value.t =
       match DTerm.Const.ty c with
-      | { ty_descr = TyApp ({ builtin = DBuiltin.Int; _ }, _); _ } ->
+      | { ty_descr = TyApp ({ builtin = DBuiltin.Arith Int; _ }, _); _ } ->
         DM.Int.mk Z.zero
-      | { ty_descr = TyApp ({ builtin = DBuiltin.Real; _ }, _); _ } ->
+      | { ty_descr = TyApp ({ builtin = DBuiltin.Arith Real; _ }, _); _ } ->
         DM.Real.mk Q.zero
-      | { ty_descr = TyApp ({ builtin = DBuiltin.Prop; _ }, _); _ } ->
+      | { ty_descr = TyApp ({ builtin = DBuiltin.Prop T; _ }, _); _ } ->
         DM.Bool.mk false
-      | { ty_descr = TyApp ({ builtin = DBuiltin.Bitv n; _ }, _); _ } ->
+      | { ty_descr = TyApp ({ builtin = DBuiltin.Bitv (T { n }); _ }, _); _ } ->
         DM.Bitv.mk n Z.zero
-      | { ty_descr = TyApp ({ builtin = DBuiltin.Float _; _ }, _); _ } ->
+      | { ty_descr = TyApp ({ builtin = DBuiltin.Float (T _); _ }, _); _ } ->
         DM.Fp.mk (Farith.F.of_float 0.)
       | _ -> assert false
 
@@ -566,9 +571,8 @@ module DolmenIntf = struct
             (DM.Eval.builtins
                [ DM.Core.builtins
                ; DM.Bool.builtins
-               ; DM.Int.builtins
-               ; DM.Rat.builtins
-               ; DM.Real.builtins
+               ; DM.Arith.builtins
+               ; DM.Array.builtins
                ; DM.Bitv.builtins
                ; DM.Fp.builtins
                ] )

@@ -1,1 +1,4 @@
 available: arch != "arm32" & arch != "x86_32"
+pin-depends: [
+  ["alt-ergo-lib.dev" "git+https://github.com/OCamlPro/alt-ergo.git#next"]
+]
