@@ -105,7 +105,7 @@ module M = struct
             else
               let mk_res =
                 AEL.Translate.make dummy_file []
-                  (mk_dstmt (`Decls [ `Term_decl c ]))
+                  (mk_dstmt (`Decls (false, [ `Term_decl c ])))
               in
               match mk_res with
               | [ d ] -> ConstMap.add c d sym_acc
@@ -236,7 +236,7 @@ module M = struct
           let model = mk_model ~ctx model in
           s.model <- Some model;
           `Sat
-        | `Unsat -> `Unsat
+        | `Unsat _ -> `Unsat
 
       let model (s : solver) : model option = s.model
 
