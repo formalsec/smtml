@@ -1200,13 +1200,14 @@ module Make (M_with_make : M_with_make) : S_with_fresh = struct
         M.Solver.reset s.solver
 
       let add (s : solver) (exprs : Expr.t list) =
-        match Stack.pop_opt s.ctx with
+        match Stack.top_opt s.ctx with
         | None -> Fmt.failwith "Solver.add: current solver context not found"
         | Some ctx ->
           if Option.is_some Utils.query_log_path then
             s.unchecked_assumptions <-
               List.rev_append exprs s.unchecked_assumptions;
           let ctx, exprs = Encoder.encode_exprs ctx exprs in
+          let (_ : symbol_ctx option) = Stack.pop_opt s.ctx in
           Stack.push ctx s.ctx;
           M.Solver.add s.solver ~ctx:ctx.syms exprs
 
@@ -1258,10 +1259,11 @@ module Make (M_with_make : M_with_make) : S_with_fresh = struct
       let pop { opt; _ } = M.Optimizer.pop opt
 
       let add (o : optimize) exprs =
-        match Stack.pop_opt o.ctx with
+        match Stack.top_opt o.ctx with
         | None -> invalid_state "current solver context not found"
         | Some ctx ->
           let ctx, exprs = Encoder.encode_exprs ctx exprs in
+          let (_ : symbol_ctx option) = Stack.pop_opt o.ctx in
           Stack.push ctx o.ctx;
           M.Optimizer.add o.opt exprs
 
