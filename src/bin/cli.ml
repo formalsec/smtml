@@ -99,7 +99,8 @@ let commands =
       and+ solver_type
       and+ filename in
       let settings = Settings.To_smt2.make ~debug ~solver_type filename in
-      Cmd_to_smt2.run settings
+      Cmd_to_smt2.run settings;
+      Cmd.Exit.ok
     in
     Cmd.v info term
   in
@@ -111,7 +112,8 @@ let commands =
     in
     let term =
       let+ filename in
-      Cmd_to_smt2.run_to_smtml ~filename
+      Cmd_to_smt2.run_to_smtml ~filename;
+      Cmd.Exit.ok
     in
     Cmd.v info term
   in
@@ -121,7 +123,11 @@ let commands =
       let doc = "Print smtml version and linked libraries" in
       Cmd.info ~version "version" ~doc
     in
-    let term = Term.(const Cmd_version.run $ const ()) in
+    let term =
+      let+ () = Term.const () in
+      Cmd_version.run ();
+      Cmd.Exit.ok
+    in
     Cmd.v info term
   in
 
@@ -141,7 +147,11 @@ let commands =
       let doc = "List available solvers" in
       Cmd.info "ls" ~doc
     in
-    let term = Term.(const Cmd_ls.run $ const ()) in
+    let term =
+      let+ () = Term.const () in
+      Cmd_ls.run ();
+      Cmd.Exit.ok
+    in
     Cmd.v info term
   in
 

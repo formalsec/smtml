@@ -29,7 +29,7 @@ let parse_file filename =
   in
   List.rev files
 
-let run (s : Settings.Run.t) =
+let run (s : Settings.Run.t) : int =
   if s.debug then Logs.Src.set_level Log.src (Some Logs.Debug);
   Logs.set_reporter @@ Logs.format_reporter ();
   let module Solver = (val get_solver s.debug s.solver_type s.solver_mode) in
@@ -59,7 +59,7 @@ let run (s : Settings.Run.t) =
           incr exception_count;
           exception_log :=
             (file, Smtml.Solver_error.to_string error) :: !exception_log;
-          state )
+          None )
       | Error (`Msg msg) ->
         Log.err (fun k -> k "%a: %s" Fpath.pp file msg);
         incr exception_count;
@@ -142,10 +142,13 @@ let run (s : Settings.Run.t) =
       in
       Ok (Some log_file)
   in
-  match write_exception_log !exception_log with
-  | Error (`Msg err) ->
-    Log.warn (fun k -> k "Could not write excptions log: %s" err)
-  | Ok None -> ()
-  | Ok (Some fpath) ->
-    Log.app (fun k ->
-      k "Exception log successfully written to: %a" Fpath.pp fpath )
+  let () =
+    match write_exception_log !exception_log with
+    | Error (`Msg err) ->
+      Log.warn (fun k -> k "Could not write excptions log: %s" err)
+    | Ok None -> ()
+    | Ok (Some fpath) ->
+      Log.app (fun k ->
+        k "Exception log successfully written to: %a" Fpath.pp fpath )
+  in
+  if !exception_count = 0 then 0 else 1
