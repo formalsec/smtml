@@ -257,7 +257,8 @@ let extract_queries_cmd =
     let+ marshalled_file
     and+ dest_dir
     and+ logic in
-    extract_queries ?logic marshalled_file dest_dir
+    extract_queries ?logic marshalled_file dest_dir;
+    Cmd.Exit.ok
   in
   Cmd.v extract_info extract
 
@@ -310,7 +311,8 @@ let extract_features_cmd =
     and+ marshalled_file
     and+ output_csv in
     set_debug debug;
-    Smtml.Feature_extraction.cmd marshalled_file output_csv
+    Smtml.Feature_extraction.cmd marshalled_file output_csv;
+    Cmd.Exit.ok
   in
   Cmd.v extract_info extract
 
@@ -332,7 +334,8 @@ let regression_cmd =
     and+ output_json = output_json 1 in
     set_debug debug;
     run_regression ~debug ~gradient_boost ~n_estimators ~max_depth ~pp_stats
-      ~run_simulation ~output_json ~input_csv
+      ~run_simulation ~output_json ~input_csv;
+    Cmd.Exit.ok
   in
   Cmd.v regression_info regression
 
@@ -357,6 +360,7 @@ let train_cmd =
     set_debug debug;
     Smtml.Feature_extraction.cmd marshalled_file output_csv;
     run_regression ~debug ~gradient_boost ~n_estimators ~max_depth ~pp_stats
-      ~run_simulation ~output_json ~input_csv:output_csv
+      ~run_simulation ~output_json ~input_csv:output_csv;
+    Cmd.Exit.ok
   in
   Cmd.v train_info train

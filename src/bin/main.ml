@@ -18,7 +18,8 @@
 
 let returncode =
   match Cmdliner.Cmd.eval_value Cli.commands with
-  | Ok (`Help | `Version | `Ok ()) -> Cmdliner.Cmd.Exit.ok
+  | Ok (`Help | `Version) -> Cmdliner.Cmd.Exit.ok
+  | Ok (`Ok code) -> code
   | Error e ->
     begin match e with
     | `Term -> Cmdliner.Cmd.Exit.some_error
