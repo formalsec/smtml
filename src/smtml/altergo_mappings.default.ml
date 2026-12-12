@@ -60,6 +60,7 @@ module M = struct
       ; mutable syms : C.sat_tdecl ConstMap.t
       ; mutable cmds : C.sat_tdecl list
       ; mutable model : model option
+      ; timeout : float option  (** Time limit of each [check], in seconds. *)
       }
 
     type optimizer
@@ -83,8 +84,20 @@ module M = struct
 
       let make ?params ?logic:_ () =
         Option.iter set_params params;
+        let timeout =
+          let open Option.Syntax in
+          let* params in
+          let timeout = Params.get params Timeout in
+          if timeout = Params.default_value Timeout then None
+          else Some (float timeout /. 1000.)
+        in
         let used_context = Frontend.init_all_used_context () in
-        { used_context; syms = ConstMap.empty; cmds = []; model = None }
+        { used_context
+        ; syms = ConstMap.empty
+        ; cmds = []
+        ; model = None
+        ; timeout
+        }
 
       let clone _ =
         Fmt.failwith "%s:%d: %s is not implemented" __MODULE__ __LINE__
@@ -217,6 +230,27 @@ module M = struct
               ConstMap.add tcst (ae_expr_to_dvalue e) acc )
           model ConstMap.empty
 
+      (* TODO: this should be done in alt-ergo-lib *)
+      let install_timeout_handler () =
+        Sys.set_signal Sys.sigvtalrm
+          (Sys.Signal_handle (fun _ -> AEL.Options.exec_timeout ()))
+
+      let with_timeout timeout f =
+        match timeout with
+        | None -> f ()
+        | Some timeout ->
+          install_timeout_handler ();
+          let old_limit = AEL.Options.get_timelimit () in
+          AEL.Options.set_timelimit timeout;
+          Fun.protect
+            ~finally:(fun () -> AEL.Options.set_timelimit old_limit)
+            (fun () -> AEL.Options.Time.with_timeout timeout f)
+
+      let timed_out (env : FE.env) =
+        match Sat.get_unknown_reason env.sat_env with
+        | Some (Timeout _) -> true
+        | Some _ | None -> false
+
       let check ?(ctx = Symbol.Map.empty) (s : solver) ~(assumptions : term list)
         : [> `Sat | `Unknown | `Unsat ] =
         let new_syms = get_new_syms ctx in
@@ -225,18 +259,24 @@ module M = struct
             s.syms <- syms; *)
         let cmds = add_decls syms (List.rev cmds) in
         let ftdn_env = FE.init_env s.used_context in
-        List.iter (FE.process_decl ftdn_env) cmds;
-        match ftdn_env.FE.res with
-        | `Unknown | `Sat ->
-          let model =
-            match Sat.get_model ftdn_env.sat_env with
-            | None -> Fmt.failwith "Alt-Ergo mappings: no model found"
-            | Some AEL.Models.{ model; _ } -> model
-          in
-          let model = mk_model ~ctx model in
-          s.model <- Some model;
-          `Sat
-        | `Unsat _ -> `Unsat
+        match
+          with_timeout s.timeout (fun () ->
+            List.iter (FE.process_decl ftdn_env) cmds )
+        with
+        | exception AEL.Util.Timeout -> `Unknown
+        | () -> (
+          match ftdn_env.FE.res with
+          | `Unknown when timed_out ftdn_env -> `Unknown
+          | `Unknown | `Sat ->
+            let model =
+              match Sat.get_model ftdn_env.sat_env with
+              | None -> Fmt.failwith "Alt-Ergo mappings: no model found"
+              | Some AEL.Models.{ model; _ } -> model
+            in
+            let model = mk_model ~ctx model in
+            s.model <- Some model;
+            `Sat
+          | `Unsat _ -> `Unsat )
 
       let model (s : solver) : model option = s.model
 
