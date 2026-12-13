@@ -47,6 +47,7 @@ module M = struct
       ; mutable state : status
       ; mutable status_colibri :
           [ `No | `Sat | `Unsat | `Unknown | `StepLimitReached ] Context.Ref.t
+      ; timeout : float option
       }
 
     type optimizer
@@ -76,17 +77,25 @@ module M = struct
 
       let make ?params ?logic:_ () =
         Option.iter set_params params;
+        let timeout =
+          let open Option.Syntax in
+          let* params in
+          let timeout = Params.get params Timeout in
+          if timeout = Params.default_value Timeout then None
+          else Some (float timeout /. 1000.)
+        in
         let scheduler = mk_scheduler () in
         let ctx = Scheduler.get_context scheduler in
         { scheduler
         ; pushpop = []
         ; state = `Search
         ; status_colibri = Context.Ref.create ctx `No
+        ; timeout
         }
 
-      let clone { pushpop; state; status_colibri; _ } =
+      let clone { pushpop; state; status_colibri; timeout; _ } =
         let scheduler = mk_scheduler () in
-        { scheduler; pushpop; state; status_colibri }
+        { scheduler; pushpop; state; status_colibri; timeout }
 
       let push st = st.pushpop <- Scheduler.push st.scheduler :: st.pushpop
 
@@ -198,18 +207,38 @@ module M = struct
         | `UnknownUnsat -> `Unknown
         | `Unsat -> `Unsat
 
+      (* Colibri2 only has a step limit, checked between steps. On timeout, the
+         [SIGALRM] handler lowers it to 0 so that the scheduler stops by itself
+         at the next step, in a consistent state. *)
+      let check_sat s =
+        match s.timeout with
+        | None -> Scheduler.check_sat s.scheduler
+        | Some timeout ->
+          Sys.set_signal Sys.sigalrm
+            (Sys.Signal_handle
+               (fun _ -> Scheduler.set_hard_step_limit s.scheduler 0) );
+          let set_timer t =
+            let _ : Unix.interval_timer_status =
+              Unix.setitimer ITIMER_REAL { it_value = t; it_interval = 0. }
+            in
+            ()
+          in
+          set_timer timeout;
+          Fun.protect
+            ~finally:(fun () ->
+              set_timer 0.;
+              Scheduler.set_hard_step_limit s.scheduler max_int )
+            (fun () ->
+              try Scheduler.check_sat s.scheduler
+              with Scheduler.ReachStepLimit -> `UnknownUnsat )
+
       let check ?ctx s ~assumptions =
         match assumptions with
-        | [] ->
-          satisfiability (syms_from_ctx ctx) s
-          @@ Scheduler.check_sat s.scheduler
+        | [] -> satisfiability (syms_from_ctx ctx) s @@ check_sat s
         | _ ->
           let bp = Scheduler.push s.scheduler in
           add s assumptions;
-          let res =
-            satisfiability (syms_from_ctx ctx) s
-            @@ Scheduler.check_sat s.scheduler
-          in
+          let res = satisfiability (syms_from_ctx ctx) s @@ check_sat s in
           Scheduler.pop_to s.scheduler bp;
           res
 
