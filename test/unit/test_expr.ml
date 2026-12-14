@@ -989,7 +989,14 @@ let test_return_type_ite_naryop () =
   check_return_type "str concat" Ty_str (Expr.naryop Ty_str Concat [ s; t ]);
   let b1 = symbol "b1" Ty_bool in
   let b2 = symbol "b2" Ty_bool in
-  check_return_type "logand" Ty_bool (Expr.naryop Ty_bool Logand [ b1; b2 ])
+  check_return_type "logand" Ty_bool (Expr.naryop Ty_bool Logand [ b1; b2 ]);
+  (* [ty] used to fail on an [ite] whose branches compare different sorts *)
+  let bv = symbol "bv" (Ty_bitv 64) in
+  Alcotest.(check (testable Ty.pp Ty.equal))
+    "ty of ite of relops on different sorts" Ty_bool
+    (Expr.ty
+       (Expr.triop Ty_bool Ite c (Expr.relop Ty_int Lt x y)
+          (Expr.relop (Ty_bitv 64) Le bv bv) ) )
 
 let test_return_type_unary () =
   let open Infix in
