@@ -69,7 +69,9 @@ module Int_test = struct
       check_value "test_mul" (int 9) (Eval.binop Ty_int Mul (int 3) (int 3))
     in
     let test_div () =
-      check_value "test_div" (int 2) (Eval.binop Ty_int Div (int 6) (int 3))
+      check_value "test_div" (int 2) (Eval.binop Ty_int Div (int 6) (int 3));
+      check_value "test_div_euclidean" (int (-3))
+        (Eval.binop Ty_int Div (int (-7)) (int 3))
     in
     let test_divide_by_zero () =
       Alcotest.check_raises "test_divide_by_zero" Division_by_zero (fun () ->
@@ -77,7 +79,9 @@ module Int_test = struct
         () )
     in
     let test_rem () =
-      check_value "test_rem" (int 0) (Eval.binop Ty_int Rem (int 6) (int 3))
+      check_value "test_rem" (int 0) (Eval.binop Ty_int Rem (int 6) (int 3));
+      check_value "test_rem_z3" (int (-7))
+        (Eval.binop Ty_int Rem (int (-1)) (int (-8)))
     in
     let test_pow () =
       check_value "test_pow" (int 8) (Eval.binop Ty_int Pow (int 2) (int 3))

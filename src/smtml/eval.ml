@@ -177,8 +177,12 @@ module Int = struct
     | Add -> Z.add v1 v2
     | Sub -> Z.sub v1 v2
     | Mul -> Z.mul v1 v2
-    | Div -> Z.div v1 v2
-    | Rem -> Z.rem v1 v2
+    (* SMT-LIB semantics: [div] is the Euclidean division, and [rem] follows
+       z3, i.e. it is [mod] with the sign of the divisor. *)
+    | Div -> Z.ediv v1 v2
+    | Rem ->
+      let r = Z.erem v1 v2 in
+      if Z.sign v2 >= 0 then r else Z.neg r
     | Mod -> Z.erem v1 v2
     | Pow -> pow v1 v2
     | Min -> Z.min v1 v2
