@@ -21,10 +21,12 @@ module type S = sig
   (** The type representing the execution state of interpreter *)
   type exec_state
 
-  (** Initializes execution with an optional state *)
+  (** Initializes execution with an optional state. [timeout] is the time limit
+      of each solver check, in milliseconds. *)
   val start :
        ?state:exec_state
     -> ?quiet:bool
+    -> ?timeout:int
     -> no_strict_status:bool
     -> Ast.Script.t
     -> exec_state

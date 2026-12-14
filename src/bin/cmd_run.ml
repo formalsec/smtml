@@ -52,7 +52,9 @@ let run (s : Settings.Run.t) : int =
       | Ok _ when s.dry -> state
       | Ok ast -> (
         try
-          Some (Interpret.start ?state ast ~no_strict_status:s.no_strict_status)
+          Some
+            (Interpret.start ?state ?timeout:s.timeout ast
+               ~no_strict_status:s.no_strict_status )
         with Smtml.Solver_error.E error ->
           Log.err (fun k ->
             k "@[<h>%a: %s@]" Fpath.pp file (Smtml.Solver_error.to_string error) );
