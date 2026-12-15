@@ -1,7 +1,22 @@
 # Changelog
 
+## 0.33.0 - 2026-12-15
+
+- 2026-12-09 Update to dolmen 0.11, Colibri2 0.7.1 and pin Alt-Ergo to next
+- 2026-12-09 Only pop context after encoding expressions to avoid inconsistent state
+- 2026-12-09 Properly report error exit code on exception raised in smtml run
+- 2026-12-09 Add typed solver errors: stop exiting on missing solvers
+- 2026-12-07 Apply remaining fuzzer review fixes
+- 2026-12-07 Preserve binder sorts and reject unknown parser operators
+- 2026-12-07 Apply fuzzer review fixes
+- 2026-12-07 Fix quantifier parsing and implies identifiers
+- 2026-12-07 Make the fuzzer buildable and robust
+- 2026-12-07 Fix lexer/parser round-trip for printer-emitted operators
+- 2026-12-07 Add a fuzzer
+
 ## 0.32.0 - 2026-11-29
 
+- 2026-11-29 Release 0.32.0
 - 2026-11-29 Fix conflicts constraints and bump ocamlformat
 - 2026-11-29 Fix Wasm soundness for shifts, fp min/max/copysign and trunc_sat
 - 2026-11-29 Remove benchpress dependency
