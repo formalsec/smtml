@@ -21,8 +21,11 @@ module type S = sig
   (** The type representing the execution state of interpreter *)
   type exec_state
 
-  (** Initializes execution with an optional state. [timeout] is the time limit
-      of each solver check, in milliseconds. *)
+  (** Initializes execution with an optional state.
+
+      [timeout] is the time limit of each solver check, in milliseconds. It is
+      only used when a new solver is created, i.e. when [state] is not given: a
+      reused [state] keeps the timeout its solver was created with. *)
   val start :
        ?state:exec_state
     -> ?quiet:bool

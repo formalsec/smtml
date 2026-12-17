@@ -81,7 +81,7 @@ module M = struct
           let open Option.Syntax in
           let* params in
           let timeout = Params.get params Timeout in
-          if timeout = Params.default_value Timeout then None
+          if timeout <= 0 || timeout = Params.default_value Timeout then None
           else Some (float timeout /. 1000.)
         in
         let scheduler = mk_scheduler () in
@@ -204,19 +204,27 @@ module M = struct
           let m = mk_model syms d in
           s.state <- `Unknown m;
           `Unknown
-        | `UnknownUnsat -> `Unknown
+        | `UnknownUnsat ->
+          s.state <- `StepLimitReached;
+          `Unknown
         | `Unsat -> `Unsat
 
       (* Colibri2 only has a step limit, checked between steps. On timeout, the
          [SIGALRM] handler lowers it to 0 so that the scheduler stops by itself
-         at the next step, in a consistent state. *)
+         at the next step, in a consistent state.
+
+         The timer and the handler are global: timed checks are not
+         thread-safe, they should not be run in parallel or alongside another
+         use of [ITIMER_REAL]. *)
       let check_sat s =
         match s.timeout with
         | None -> Scheduler.check_sat s.scheduler
         | Some timeout ->
-          Sys.set_signal Sys.sigalrm
-            (Sys.Signal_handle
-               (fun _ -> Scheduler.set_hard_step_limit s.scheduler 0) );
+          let old_handler =
+            Sys.signal Sys.sigalrm
+              (Sys.Signal_handle
+                 (fun _ -> Scheduler.set_hard_step_limit s.scheduler 0) )
+          in
           let set_timer t =
             let _ : Unix.interval_timer_status =
               Unix.setitimer ITIMER_REAL { it_value = t; it_interval = 0. }
@@ -227,6 +235,7 @@ module M = struct
           Fun.protect
             ~finally:(fun () ->
               set_timer 0.;
+              Sys.set_signal Sys.sigalrm old_handler;
               Scheduler.set_hard_step_limit s.scheduler max_int )
             (fun () ->
               try Scheduler.check_sat s.scheduler
