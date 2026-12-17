@@ -54,7 +54,18 @@ let no_strict_status =
 
 let timeout =
   let doc = "Time limit of each solver check, in milliseconds" in
-  Arg.(value & opt (some int) None & info [ "t"; "timeout" ] ~doc ~docv:"MS")
+  let positive_int =
+    let parse s =
+      match int_of_string_opt s with
+      | Some n when n > 0 -> Ok n
+      | Some _ | None -> Error (`Msg "expected a positive integer")
+    in
+    Arg.conv (parse, Fmt.int)
+  in
+  Arg.(
+    value
+    & opt (some positive_int) None
+    & info [ "t"; "timeout" ] ~doc ~docv:"MS" )
 
 let from_file =
   let doc =

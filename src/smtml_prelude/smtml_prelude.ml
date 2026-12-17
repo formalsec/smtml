@@ -4,6 +4,15 @@
 
 include Prelude
 
+module Sys = struct
+  include Sys
+
+  (* Hidden by [Prelude], but the only way to get a signal's previous handler
+     back in order to restore it. *)
+  external signal : int -> signal_behavior -> signal_behavior
+    = "caml_install_signal_handler"
+end
+
 module String = struct
   include String
 

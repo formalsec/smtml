@@ -88,7 +88,7 @@ module M = struct
           let open Option.Syntax in
           let* params in
           let timeout = Params.get params Timeout in
-          if timeout = Params.default_value Timeout then None
+          if timeout <= 0 || timeout = Params.default_value Timeout then None
           else Some (float timeout /. 1000.)
         in
         let used_context = Frontend.init_all_used_context () in
@@ -230,20 +230,23 @@ module M = struct
               ConstMap.add tcst (ae_expr_to_dvalue e) acc )
           model ConstMap.empty
 
-      (* TODO: this should be done in alt-ergo-lib *)
-      let install_timeout_handler () =
-        Sys.set_signal Sys.sigvtalrm
-          (Sys.Signal_handle (fun _ -> AEL.Options.exec_timeout ()))
-
+      (* The [ITIMER_VIRTUAL] timer, the [SIGVTALRM] handler and Alt-Ergo's
+         options are global, so it is not thread-safe. *)
       let with_timeout timeout f =
         match timeout with
         | None -> f ()
         | Some timeout ->
-          install_timeout_handler ();
+          (* TODO: the handler should be installed by alt-ergo-lib *)
+          let old_handler =
+            Sys.signal Sys.sigvtalrm
+              (Sys.Signal_handle (fun _ -> AEL.Options.exec_timeout ()))
+          in
           let old_limit = AEL.Options.get_timelimit () in
           AEL.Options.set_timelimit timeout;
           Fun.protect
-            ~finally:(fun () -> AEL.Options.set_timelimit old_limit)
+            ~finally:(fun () ->
+              AEL.Options.set_timelimit old_limit;
+              Sys.set_signal Sys.sigvtalrm old_handler )
             (fun () -> AEL.Options.Time.with_timeout timeout f)
 
       let timed_out (env : FE.env) =
@@ -259,6 +262,7 @@ module M = struct
             s.syms <- syms; *)
         let cmds = add_decls syms (List.rev cmds) in
         let ftdn_env = FE.init_env s.used_context in
+        s.model <- None;
         match
           with_timeout s.timeout (fun () ->
             List.iter (FE.process_decl ftdn_env) cmds )
