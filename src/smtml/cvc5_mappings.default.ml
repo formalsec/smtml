@@ -2,10 +2,12 @@
 (* Copyright (C) 2023-2026 formalsec *)
 (* Written by Joao Pereira *)
 
-open Cvc5
 include Mappings_intf
+module SMap = Statistics.Map
 
 module Fresh_cvc5 () = struct
+  open Cvc5
+
   module Internals = struct
     let name = "cvc5"
 
@@ -604,7 +606,7 @@ module Fresh_cvc5 () = struct
 
     let interrupt _ = ()
 
-    let get_statistics _ = Statistics.Map.empty
+    let get_statistics _ = SMap.empty
 
     let pp_statistics _ _ = ()
   end
