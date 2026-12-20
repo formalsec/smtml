@@ -20,4 +20,5 @@ let tests : unit Alcotest.test list =
     ; register "unit.solver_error" Test_solver_error.tests
     ; register "unit.statistics" Test_statistics.tests
     ; register "unit.typed_bool" Test_typed_bool.tests
+    ; register "unit.parse" Test_parse.tests
     ]
