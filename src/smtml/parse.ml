@@ -54,15 +54,22 @@ module Smtml = struct
 end
 
 module Smtlib = struct
-  let from_file filename =
-    try
-      let _, st = Smtlib.parse_all (`File (Fpath.to_string filename)) in
-      Ok (Lazy.force st)
-    with
+  let parse_with_error parse =
+    try Ok (Lazy.force (parse ())) with
     | Dolmen.Std.Loc.Syntax_error (loc, `Regular msg) ->
       Fmt.error_msg "%a: syntax error: %t" Dolmen.Std.Loc.print_compact loc msg
     | Dolmen.Std.Loc.Syntax_error (loc, `Advanced (x, _, _, _)) ->
       Fmt.error_msg "%a: syntax error: %s" Dolmen.Std.Loc.print_compact loc x
+
+  let from_file filename =
+    parse_with_error @@ fun () ->
+    let _, st = Smtlib.parse_all (`File (Fpath.to_string filename)) in
+    st
+
+  let from_string s =
+    parse_with_error @@ fun () ->
+    let _, st = Smtlib.parse_all (`Contents ("<string>", s)) in
+    st
 end
 
 let from_file filename =
