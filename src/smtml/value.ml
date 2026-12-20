@@ -366,8 +366,8 @@ module Smtlib = struct
     | False -> Fmt.string fmt "false"
     | Int x -> Z.pp_print fmt x
     | Real x -> Fmt.pf fmt "%F" x
-    | Num x -> Num.pp_safe fmt x
-    | Bitv bv -> Bitvector.pp_safe fmt bv
+    | Num x -> pp_num fmt x
+    | Bitv bv -> pp_bitv fmt bv
     | Str x -> Fmt.pf fmt "%S" x
     | Re_none -> Fmt.string fmt "re.none"
     | Re_all -> Fmt.string fmt "re.all"
@@ -379,8 +379,42 @@ module Smtlib = struct
           Fmt.pf fmt "(store %a %a %a)" pp_stores entries pp i pp v
       in
       pp_stores fmt entries
-    | Unit -> assert false
-    | List _ -> assert false
-    | App _ -> assert false
-    | Nothing -> assert false
+    | Unit | List _ | App _ | Nothing ->
+      Fmt.failwith "Smtml.Value.Smtlib.pp: value has no SMT-LIB form"
+
+  and pp_bitv fmt (bv : Bitvector.t) =
+    (* Bitvector literals are printed in hexadecimal, which the SMT-LIB parser
+       accepts (and which round-trips through [Smtlib.Term.hexa]). *)
+    Fmt.pf fmt "#x%s" (Z.format "%x" (Bitvector.view bv))
+
+  and pp_num fmt = function
+    | F32 f -> pp_fp fmt 32 (Bitvector.of_int32 f)
+    | F64 f -> pp_fp fmt 64 (Bitvector.of_int64 f)
+
+  and pp_fp fmt total_width (bv : Bitvector.t) =
+    (* SMT-LIB 2.6 floating-point literals are written as
+       [(fp #b<sign> #b<exponent> #b<significand>)]. *)
+    let sbits =
+      match total_width with
+      | 32 -> 23
+      | 64 -> 52
+      | n -> Fmt.failwith "Smtml.Value.Smtlib.pp_num: FP width %d" n
+    in
+    let sign =
+      Bitvector.extract bv ~high:(total_width - 1) ~low:(total_width - 1)
+    in
+    let exponent = Bitvector.extract bv ~high:(total_width - 2) ~low:sbits in
+    let significand = Bitvector.extract bv ~high:(sbits - 1) ~low:0 in
+    Fmt.pf fmt "(fp %a %a %a)" pp_bits sign pp_bits exponent pp_bits significand
+
+  and pp_bits fmt (bv : Bitvector.t) =
+    let width = Bitvector.numbits bv in
+    let value = Bitvector.view bv in
+    let rec collect acc i =
+      if i < 0 then String.concat "" acc
+      else
+        let bit = if Z.testbit value i then "1" else "0" in
+        collect (bit :: acc) (i - 1)
+    in
+    Fmt.pf fmt "#b%s" (collect [] (width - 1))
 end

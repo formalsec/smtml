@@ -764,20 +764,39 @@ module Smtlib = struct
     | Ty_bool -> Fmt.string fmt "Bool"
     | Ty_str -> Fmt.string fmt "String"
     | Ty_bitv n -> Fmt.pf fmt "(_ BitVec %d)" n
+    | Ty_fp 32 -> Fmt.string fmt "(_ FloatingPoint 8 24)"
+    | Ty_fp 64 -> Fmt.string fmt "(_ FloatingPoint 11 53)"
+    | Ty_fp n -> Fmt.failwith "Smtml.Ty.Smtlib.pp: unsupported FP width %d" n
     | Ty_array (idx, elem) -> Fmt.pf fmt "(Array %a %a)" pp idx pp elem
-    | Ty_fp _n -> assert false
-    | Ty_list -> assert false
-    | Ty_app -> assert false
-    | Ty_unit -> assert false
-    | Ty_none -> assert false
     | Ty_regexp -> Fmt.string fmt "RegLan"
-    | Ty_roundingMode -> Fmt.string fmt "RoudingMode"
+    | Ty_roundingMode -> Fmt.string fmt "RoundingMode"
+    | Ty_list | Ty_app | Ty_unit | Ty_none ->
+      Fmt.failwith "Smtml.Ty.Smtlib.pp: type has no SMT-LIB sort"
 
   let pp_unop fmt ((ty, op) : t * Unop.t) =
     match (ty, op) with
     | Ty_bool, Not -> Fmt.string fmt "not"
+    | Ty_bitv _, Not -> Fmt.string fmt "bvnot"
+    | Ty_bitv _, Neg -> Fmt.string fmt "bvneg"
+    | Ty_fp _, Neg -> Fmt.string fmt "fp.neg"
+    | (Ty_int | Ty_real), Neg -> Fmt.string fmt "-"
+    | Ty_fp _, Abs -> Fmt.string fmt "fp.abs"
+    | Ty_fp _, Is_normal -> Fmt.string fmt "fp.isNormal"
+    | Ty_fp _, Is_subnormal -> Fmt.string fmt "fp.isSubnormal"
+    | Ty_fp _, Is_negative -> Fmt.string fmt "fp.isNegative"
+    | Ty_fp _, Is_positive -> Fmt.string fmt "fp.isPositive"
+    | Ty_fp _, Is_infinite -> Fmt.string fmt "fp.isInfinite"
+    | Ty_fp _, Is_nan -> Fmt.string fmt "fp.isNaN"
+    | Ty_fp _, Is_zero -> Fmt.string fmt "fp.isZero"
+    | Ty_str, Length -> Fmt.string fmt "str.len"
+    | Ty_regexp, Regexp_star -> Fmt.string fmt "re.*"
+    | Ty_regexp, Regexp_plus -> Fmt.string fmt "re.+"
+    | Ty_regexp, Regexp_opt -> Fmt.string fmt "re.opt"
+    | Ty_regexp, Regexp_comp -> Fmt.string fmt "re.comp"
     | Ty_array _, Array_const -> Fmt.pf fmt "(as const %a)" pp ty
-    | _ -> assert false
+    | _ ->
+      Fmt.failwith "Smtml.Ty.Smtlib.pp_unop: unsupported (%a, %a)" pp ty Unop.pp
+        op
 
   let pp_binop fmt ((ty, op) : t * Binop.t) =
     match (ty, op) with
@@ -785,35 +804,96 @@ module Smtlib = struct
     | (Ty_int | Ty_real), Sub -> Fmt.string fmt "-"
     | (Ty_int | Ty_real), Mul -> Fmt.string fmt "*"
     | (Ty_int | Ty_real), Div -> Fmt.string fmt "/"
+    | Ty_bitv _, Add -> Fmt.string fmt "bvadd"
+    | Ty_bitv _, Sub -> Fmt.string fmt "bvsub"
+    | Ty_bitv _, Mul -> Fmt.string fmt "bvmul"
+    | Ty_bitv _, Div -> Fmt.string fmt "bvsdiv"
+    | Ty_bitv _, DivU -> Fmt.string fmt "bvudiv"
+    | Ty_bitv _, Rem -> Fmt.string fmt "bvsrem"
+    | Ty_bitv _, RemU -> Fmt.string fmt "bvurem"
+    | Ty_bitv _, Mod -> Fmt.string fmt "bvsmod"
+    | Ty_bitv _, Shl -> Fmt.string fmt "bvshl"
+    | Ty_bitv _, ShrA -> Fmt.string fmt "bvashr"
+    | Ty_bitv _, ShrL -> Fmt.string fmt "bvlshr"
+    | Ty_bitv _, Bvshl -> Fmt.string fmt "bvshl"
+    | Ty_bitv _, Bvashr -> Fmt.string fmt "bvashr"
+    | Ty_bitv _, Bvlshr -> Fmt.string fmt "bvlshr"
+    | Ty_bitv _, And -> Fmt.string fmt "bvand"
+    | Ty_bitv _, Or -> Fmt.string fmt "bvor"
+    | Ty_bitv _, Xor -> Fmt.string fmt "bvxor"
+    | Ty_fp _, Fp_min -> Fmt.string fmt "fp.min"
+    | Ty_fp _, Fp_max -> Fmt.string fmt "fp.max"
+    | Ty_bool, And -> Fmt.string fmt "and"
+    | Ty_bool, Or -> Fmt.string fmt "or"
+    | Ty_bool, Xor -> Fmt.string fmt "xor"
+    | _, Implies -> Fmt.string fmt "=>"
+    | Ty_int, Mod -> Fmt.string fmt "mod"
     | Ty_str, At -> Fmt.string fmt "str.at"
     | Ty_str, String_prefix -> Fmt.string fmt "str.prefixof"
     | Ty_str, String_suffix -> Fmt.string fmt "str.suffixof"
     | Ty_str, String_contains -> Fmt.string fmt "str.contains"
-    | Ty_str, String_last_index -> assert false
+    | Ty_str, String_last_index -> Fmt.string fmt "str.rindexof"
     | Ty_str, String_in_re -> Fmt.string fmt "str.in_re"
-    | _, Implies -> Fmt.string fmt "=>"
-    | Ty_int, Mod -> Fmt.string fmt "mod"
-    | Ty_bitv _, Mod -> Fmt.string fmt "bvsmod"
-    | Ty_bitv _, Bvshl -> Fmt.string fmt "bvshl"
-    | Ty_bitv _, Bvashr -> Fmt.string fmt "bvashr"
-    | Ty_bitv _, Bvlshr -> Fmt.string fmt "bvlshr"
-    | Ty_fp _, Fp_min -> Fmt.string fmt "fp.min"
-    | Ty_fp _, Fp_max -> Fmt.string fmt "fp.max"
-    | _ -> assert false
+    | Ty_regexp, Regexp_range -> Fmt.string fmt "re.range"
+    | Ty_regexp, Regexp_inter -> Fmt.string fmt "re.inter"
+    | Ty_regexp, Regexp_diff -> Fmt.string fmt "re.diff"
+    | Ty_array _, Select -> Fmt.string fmt "select"
+    | _ ->
+      Fmt.failwith "Smtml.Ty.Smtlib.pp_binop: unsupported (%a, %a)" pp ty
+        Binop.pp op
 
   let pp_relop fmt ((ty, op) : t * Relop.t) =
     match (ty, op) with
     | Ty_fp _, Eq -> Fmt.string fmt "fp.eq"
     | _, Eq -> Fmt.string fmt "="
-    | _, Ne -> assert false
+    | _, Ne -> Fmt.string fmt "distinct"
     | Ty_str, Lt -> Fmt.string fmt "str.<"
-    | Ty_bitv _, Lt -> Fmt.string fmt "bvslt"
-    | _, Lt -> Fmt.string fmt "<"
-    | Ty_bitv _, LtU -> Fmt.string fmt "bvult"
-    | _, LtU -> Fmt.string fmt "<"
     | Ty_str, Le -> Fmt.string fmt "str.<="
+    | Ty_bitv _, Lt -> Fmt.string fmt "bvslt"
+    | Ty_bitv _, LtU -> Fmt.string fmt "bvult"
     | Ty_bitv _, Le -> Fmt.string fmt "bvsle"
-    | _, Le -> Fmt.string fmt "<="
     | Ty_bitv _, LeU -> Fmt.string fmt "bvule"
+    | _, Lt -> Fmt.string fmt "<"
+    | _, LtU -> Fmt.string fmt "<"
+    | _, Le -> Fmt.string fmt "<="
     | _, LeU -> Fmt.string fmt "<="
+
+  let pp_triop fmt (op : Triop.t) =
+    match op with
+    | Triop.Ite -> Fmt.string fmt "ite"
+    | Triop.Store -> Fmt.string fmt "store"
+    | Triop.String_extract -> Fmt.string fmt "str.substr"
+    | Triop.String_replace -> Fmt.string fmt "str.replace"
+    | Triop.String_index -> Fmt.string fmt "str.indexof"
+    | Triop.String_replace_all -> Fmt.string fmt "str.replace_all"
+    | Triop.String_replace_re -> Fmt.string fmt "str.replace_re"
+    | Triop.String_replace_re_all -> Fmt.string fmt "str.replace_re_all"
+    | Triop.List_set ->
+      Fmt.failwith "Smtml.Ty.Smtlib.pp_triop: List_set has no SMT-LIB form"
+
+  let pp_cvtop fmt ((ty, op) : t * Cvtop.t) =
+    match (ty, op) with
+    | Ty_real, Reinterpret_int -> Fmt.string fmt "to_real"
+    | Ty_int, Reinterpret_float -> Fmt.string fmt "to_int"
+    | _, String_to_code -> Fmt.string fmt "str.to_code"
+    | _, String_from_code -> Fmt.string fmt "str.from_code"
+    | _, String_to_int -> Fmt.string fmt "str.to_int"
+    | _, String_from_int -> Fmt.string fmt "str.from_int"
+    | _, String_to_float -> Fmt.string fmt "str.to_real"
+    | _, String_to_re -> Fmt.string fmt "str.to_re"
+    | _ ->
+      Fmt.failwith "Smtml.Ty.Smtlib.pp_cvtop: unsupported (%a, %a)" pp ty
+        Cvtop.pp op
+
+  let pp_naryop fmt ((ty, op) : t * Naryop.t) =
+    match (ty, op) with
+    | _, Logand -> Fmt.string fmt "and"
+    | _, Logor -> Fmt.string fmt "or"
+    | _, Distinct -> Fmt.string fmt "distinct"
+    | Ty_regexp, Concat -> Fmt.string fmt "re.++"
+    | Ty_str, Concat -> Fmt.string fmt "str.++"
+    | _, Regexp_union -> Fmt.string fmt "re.union"
+    | _ ->
+      Fmt.failwith "Smtml.Ty.Smtlib.pp_naryop: unsupported (%a, %a)" pp ty
+        Naryop.pp op
 end
