@@ -179,6 +179,7 @@ module Term = struct
       | "-", [ a; b ] -> Expr.raw_binop Ty_none Sub a b
       | "*", [ a; b ] -> Expr.raw_binop Ty_none Mul a b
       | "/", [ a; b ] -> Expr.raw_binop Ty_none Div a b
+      | "div", [ a; b ] -> Expr.raw_binop Ty_none Div a b
       | "mod", [ a; b ] -> Expr.raw_binop Ty_none Mod a b
       | "ite", [ a; b; c ] -> Expr.triop Ty_bool Ite a b c
       | "select", [ a; i ] -> Expr.raw_binop Ty_none Select a i
@@ -213,6 +214,7 @@ module Term = struct
       | "str.from_code", [ a ] -> Expr.raw_cvtop Ty_str String_from_code a
       | "str.to_int", [ a ] -> Expr.raw_cvtop Ty_str String_to_int a
       | "str.from_int", [ a ] -> Expr.raw_cvtop Ty_str String_from_int a
+      | "str.to_real", [ a ] -> Expr.raw_cvtop Ty_real String_to_float a
       | "str.to_re", [ a ] -> Expr.raw_cvtop Ty_str String_to_re a
       | "re.*", [ a ] -> Expr.raw_unop Ty_regexp Regexp_star a
       | "re.+", [ a ] -> Expr.raw_unop Ty_regexp Regexp_plus a
@@ -234,7 +236,9 @@ module Term = struct
       | "bvadd", [ a; b ] -> Expr.raw_binop Ty_none Add a b
       | "bvsub", [ a; b ] -> Expr.raw_binop Ty_none Sub a b
       | "bvmul", [ a; b ] -> Expr.raw_binop Ty_none Mul a b
+      | "bvsdiv", [ a; b ] -> Expr.raw_binop Ty_none Div a b
       | "bvudiv", [ a; b ] -> Expr.raw_binop Ty_none DivU a b
+      | "bvsrem", [ a; b ] -> Expr.raw_binop Ty_none Rem a b
       | "bvurem", [ a; b ] -> Expr.raw_binop Ty_none RemU a b
       | "bvsmod", [ a; b ] -> Expr.raw_binop Ty_none Mod a b
       | "bvshl", [ a; b ] -> Expr.raw_binop Ty_none Bvshl a b
@@ -321,6 +325,13 @@ module Term = struct
           | Some bits -> bits
         in
         Expr.raw_cvtop Ty_none (Zero_extend bits) a
+      | "sign_extend", [ bits ], [ a ] ->
+        let bits =
+          match int_of_string_opt bits with
+          | None -> assert false
+          | Some bits -> bits
+        in
+        Expr.raw_cvtop Ty_none (Sign_extend bits) a
       | "re.loop", [ i1; i2 ], [ a ] ->
         let i1 =
           match int_of_string_opt i1 with None -> assert false | Some i1 -> i1
@@ -553,6 +564,8 @@ module Syntax_only = struct
               Option.is_some (int_of_string_opt h)
               && Option.is_some (int_of_string_opt l)
             | "zero_extend", [ bits ], [ _ ] ->
+              Option.is_some (int_of_string_opt bits)
+            | "sign_extend", [ bits ], [ _ ] ->
               Option.is_some (int_of_string_opt bits)
             | "re.loop", [ i1; i2 ], [ _ ] ->
               Option.is_some (int_of_string_opt i1)

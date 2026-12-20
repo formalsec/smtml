@@ -366,9 +366,12 @@ module Smtlib = struct
     | False -> Fmt.string fmt "false"
     | Int x -> Z.pp_print fmt x
     | Real x -> Fmt.pf fmt "%F" x
-    | Num x -> Num.pp_safe fmt x
-    | Bitv bv -> Bitvector.pp_safe fmt bv
-    | Str x -> Fmt.pf fmt "%S" x
+    | Num x -> pp_num fmt x
+    | Bitv bv -> pp_bitv fmt bv
+    | Str x ->
+      (* SMT-LIB strings escape a double quote by doubling it; OCaml [%S]
+         quoting is not SMT-LIB syntax. *)
+      Fmt.pf fmt "\"%s\"" (String.concat "\"\"" (String.split_on_char '"' x))
     | Re_none -> Fmt.string fmt "re.none"
     | Re_all -> Fmt.string fmt "re.all"
     | Re_allchar -> Fmt.string fmt "re.allchar"
@@ -379,8 +382,48 @@ module Smtlib = struct
           Fmt.pf fmt "(store %a %a %a)" pp_stores entries pp i pp v
       in
       pp_stores fmt entries
-    | Unit -> assert false
-    | List _ -> assert false
-    | App _ -> assert false
-    | Nothing -> assert false
+    | Unit | List _ | App _ | Nothing ->
+      Fmt.failwith "Smtml.Value.Smtlib.pp: value has no SMT-LIB form"
+
+  and pp_bitv fmt (bv : Bitvector.t) =
+    (* Hexadecimal literals preserve the exact width only when it is a
+       multiple of 4 (zero-padded); otherwise fall back to binary. *)
+    let width = Bitvector.numbits bv in
+    if width = 0 then Fmt.pf fmt "(_ bv%s 0)" (Z.to_string (Bitvector.view bv))
+    else if width mod 4 = 0 then
+      let hex = Z.format "%x" (Bitvector.view bv) in
+      let pad = String.make ((width / 4) - String.length hex) '0' in
+      Fmt.pf fmt "#x%s%s" pad hex
+    else pp_bits fmt bv
+
+  and pp_num fmt = function
+    | F32 f -> pp_fp fmt 32 (Bitvector.of_int32 f)
+    | F64 f -> pp_fp fmt 64 (Bitvector.of_int64 f)
+
+  and pp_fp fmt total_width (bv : Bitvector.t) =
+    (* SMT-LIB 2.6 floating-point literals are written as
+       [(fp #b<sign> #b<exponent> #b<significand>)]. *)
+    let sbits =
+      match total_width with
+      | 32 -> 23
+      | 64 -> 52
+      | n -> Fmt.failwith "Smtml.Value.Smtlib.pp_num: FP width %d" n
+    in
+    let sign =
+      Bitvector.extract bv ~high:(total_width - 1) ~low:(total_width - 1)
+    in
+    let exponent = Bitvector.extract bv ~high:(total_width - 2) ~low:sbits in
+    let significand = Bitvector.extract bv ~high:(sbits - 1) ~low:0 in
+    Fmt.pf fmt "(fp %a %a %a)" pp_bits sign pp_bits exponent pp_bits significand
+
+  and pp_bits fmt (bv : Bitvector.t) =
+    let width = Bitvector.numbits bv in
+    let value = Bitvector.view bv in
+    let rec collect acc i =
+      if i < 0 then String.concat "" (List.rev acc)
+      else
+        let bit = if Z.testbit value i then "1" else "0" in
+        collect (bit :: acc) (i - 1)
+    in
+    Fmt.pf fmt "#b%s" (collect [] (width - 1))
 end
