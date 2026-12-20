@@ -35,6 +35,10 @@ module Smtlib : sig
   (** [from_file file] parses an SMT-LIB compliant script from the given [file].
   *)
   val from_file : Fpath.t -> (Ast.Script.t, [> `Msg of string ]) result
+
+  (** [from_string s] parses an SMT-LIB compliant script from the given string
+      [s]. *)
+  val from_string : string -> (Ast.Script.t, [> `Msg of string ]) result
 end
 
 (** {1 Generic Parsing} *)
