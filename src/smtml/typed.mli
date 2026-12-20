@@ -1628,3 +1628,100 @@ module Func : sig
       ]} *)
   val make : string -> ('fn, 'r) t -> 'fn
 end
+
+(** Typed solver API.
+
+    This module mirrors {!module:Smtml.Solver}: solvers are parameterised by the
+    mapping module of a backend and are created through the
+    {!module:Smtml.Typed.Solver.Batch}, {!module:Smtml.Typed.Solver.Cached}, or
+    {!module:Smtml.Typed.Solver.Incremental} functors. Operations that may fail
+    return [Error (Solver_error ...)] instead of raising {!Solver_error.E}. *)
+module Solver : sig
+  (** The typed solver interface. *)
+  module type S = sig
+    (** The type of typed solvers. *)
+    type t
+
+    (** [solver_time] tracks the time spent inside the SMT solver. *)
+    val solver_time : float ref
+
+    (** [solver_count] tracks the number of queries made to the SMT solver. *)
+    val solver_count : int ref
+
+    (** [pp_statistics fmt solver] pretty-prints the statistics of [solver]. *)
+    val pp_statistics : t Fmt.t
+
+    (** [create ?params ?logic ()] creates a new solver. Returns [Error error]
+        if the backend is not installed or if the solver fails during
+        initialisation. *)
+    val create :
+      ?params:Params.t -> ?logic:Logic.t -> unit -> (t, Solver_error.t) result
+
+    (** [interrupt solver] interrupts the current solver operation. *)
+    val interrupt : t -> (unit, Solver_error.t) result
+
+    (** [was_interrupted solver] is [true] if [interrupt] was called on
+        [solver]. *)
+    val was_interrupted : t -> (bool, Solver_error.t) result
+
+    (** [clone solver] creates a copy of [solver]. *)
+    val clone : t -> (t, Solver_error.t) result
+
+    (** [push solver] creates a backtracking point. *)
+    val push : t -> (unit, Solver_error.t) result
+
+    (** [pop solver n] backtracks [n] backtracking points. *)
+    val pop : t -> int -> (unit, Solver_error.t) result
+
+    (** [reset solver] removes all assertions from [solver]. *)
+    val reset : t -> (unit, Solver_error.t) result
+
+    (** [add solver exprs] asserts the constraints [exprs]. *)
+    val add : t -> bool expr list -> (unit, Solver_error.t) result
+
+    (** [get_statistics solver] retrieves statistics from [solver]. *)
+    val get_statistics : t -> (Statistics.t, Solver_error.t) result
+
+    (** [check solver exprs] checks the satisfiability of the assertions in
+        [solver] under the assumptions [exprs]. *)
+    val check :
+         t
+      -> bool expr list
+      -> ([ `Sat | `Unsat | `Unknown ], Solver_error.t) result
+
+    (** [get_value solver expr] retrieves the model value of [expr]. Requires
+        that the last {!val:check} returned [`Sat]. *)
+    val get_value : t -> 'a expr -> ('a expr, Solver_error.t) result
+
+    (** [model ?symbols solver] retrieves the model of the last {!val:check}
+        query. If [?symbols] is provided, only the values of the specified
+        symbols are included. *)
+    val model :
+      ?symbols:Symbol.t list -> t -> (Model.t option, Solver_error.t) result
+
+    (** [get_sat_model ?symbols solver exprs] checks the satisfiability of
+        [exprs] and returns the model when the result is [`Sat]. *)
+    val get_sat_model :
+         ?symbols:Symbol.t list
+      -> t
+      -> bool expr list
+      -> ([ `Model of Model.t | `Unsat | `Unknown ], Solver_error.t) result
+  end
+
+  (** [Batch (M) ()] is a typed batch solver over a fresh instance of the
+      mappings [M]. Constraints are delayed until a call to {!val:S.check},
+      {!val:S.get_value}, or {!val:S.model}.
+
+      The final [()] makes this a generative functor: every application creates
+      a fresh mappings instance and therefore an independent backend context.
+      This is useful for running solvers in parallel. *)
+  module Batch (_ : Mappings_intf.S_with_fresh) () : S
+
+  (** [Cached (M) ()] is a typed cached solver over a fresh instance of the
+      mappings [M]. *)
+  module Cached (_ : Mappings_intf.S_with_fresh) () : S
+
+  (** [Incremental (M) ()] is a typed incremental solver over a fresh instance
+      of the mappings [M]. *)
+  module Incremental (_ : Mappings_intf.S_with_fresh) () : S
+end

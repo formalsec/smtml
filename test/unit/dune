@@ -10,5 +10,6 @@
   test_solver_error
   test_statistics
   test_smtlib_pp
-  test_typed_bool)
+  test_typed_bool
+  test_typed_solver)
  (libraries fmt smtml smtml_test yojson alcotest zarith))

@@ -2508,3 +2508,108 @@ module Types = struct
 
   let bitv128 : Bitv128.w ty = Bitv128.ty
 end
+
+module Solver = struct
+  module type S = sig
+    type t
+
+    val solver_time : float ref
+
+    val solver_count : int ref
+
+    val pp_statistics : t Fmt.t
+
+    val create :
+      ?params:Params.t -> ?logic:Logic.t -> unit -> (t, Solver_error.t) result
+
+    val interrupt : t -> (unit, Solver_error.t) result
+
+    val was_interrupted : t -> (bool, Solver_error.t) result
+
+    val clone : t -> (t, Solver_error.t) result
+
+    val push : t -> (unit, Solver_error.t) result
+
+    val pop : t -> int -> (unit, Solver_error.t) result
+
+    val reset : t -> (unit, Solver_error.t) result
+
+    val add : t -> bool expr list -> (unit, Solver_error.t) result
+
+    val get_statistics : t -> (Statistics.t, Solver_error.t) result
+
+    val check :
+         t
+      -> bool expr list
+      -> ([ `Sat | `Unsat | `Unknown ], Solver_error.t) result
+
+    val get_value : t -> 'a expr -> ('a expr, Solver_error.t) result
+
+    val model :
+      ?symbols:Symbol.t list -> t -> (Model.t option, Solver_error.t) result
+
+    val get_sat_model :
+         ?symbols:Symbol.t list
+      -> t
+      -> bool expr list
+      -> ([ `Model of Model.t | `Unsat | `Unknown ], Solver_error.t) result
+  end
+
+  module Make (Raw : Solver_intf.S) : S with type t = Raw.t = struct
+    type t = Raw.t
+
+    let solver_time = Raw.solver_time
+
+    let solver_count = Raw.solver_count
+
+    let pp_statistics = Raw.pp_statistics
+
+    let protect f = try Ok (f ()) with Solver_error.E error -> Error error
+
+    let create ?params ?logic () =
+      protect (fun () -> Raw.create ?params ?logic ())
+
+    let interrupt solver = protect (fun () -> Raw.interrupt solver)
+
+    let was_interrupted solver = protect (fun () -> Raw.was_interrupted solver)
+
+    let clone solver = protect (fun () -> Raw.clone solver)
+
+    let push solver = protect (fun () -> Raw.push solver)
+
+    let pop solver n = protect (fun () -> Raw.pop solver n)
+
+    let reset solver = protect (fun () -> Raw.reset solver)
+
+    let add solver exprs =
+      protect (fun () -> Raw.add solver (List.map Unsafe.unwrap exprs))
+
+    let get_statistics solver = protect (fun () -> Raw.get_statistics solver)
+
+    let check solver exprs =
+      protect (fun () -> Raw.check solver (List.map Unsafe.unwrap exprs))
+
+    let get_value solver (expr : 'a expr) : ('a expr, _) result =
+      protect (fun () ->
+        Unsafe.wrap (Raw.get_value solver (Unsafe.unwrap expr)) )
+
+    let model ?symbols solver = protect (fun () -> Raw.model ?symbols solver)
+
+    let get_sat_model ?symbols solver exprs =
+      let exprs = Expr.Set.of_list (List.map Unsafe.unwrap exprs) in
+      protect (fun () ->
+        match Raw.get_sat_model ?symbols solver exprs with
+        | `Model _ as model -> model
+        | `Unsat -> `Unsat
+        | `Unknown -> `Unknown )
+  end
+
+  module Batch (M : Mappings_intf.S_with_fresh) () : S =
+    Make (Solver.Batch (M.Fresh.Make ()))
+
+  module Cached (M : Mappings_intf.S_with_fresh) () : S =
+    Make (Solver.Cached (M.Fresh.Make ()))
+
+  module Incremental (M : Mappings_intf.S_with_fresh) () : S =
+    Make (Solver.Incremental (M.Fresh.Make ()))
+end
