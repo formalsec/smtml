@@ -96,12 +96,16 @@ let to_scfg_string ~no_value model =
   let model = to_scfg ~no_value model in
   Fmt.str "%a" Scfg.Pp.config model
 
-let to_smtlib _model = assert false
+let to_smtlib fmt (model : t) =
+  let pp_binding fmt (key, data) =
+    Fmt.pf fmt "@[<hov 1>(define-fun %a () %a %a)@]" Symbol.Smtlib.pp key
+      Ty.Smtlib.pp (Symbol.type_of key) Value.Smtlib.pp data
+  in
+  Fmt.pf fmt "(model@\n  @[<v>%a@])"
+    (Fmt.list ~sep:Fmt.cut pp_binding)
+    (get_bindings model)
 
-(** {b Example}: TODO *)
-let to_smtlib_string model =
-  let _model = to_smtlib model in
-  assert false
+let to_smtlib_string model = Fmt.str "%a" to_smtlib model
 
 module Parse = struct
   module Json = struct

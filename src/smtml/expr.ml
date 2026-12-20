@@ -846,24 +846,100 @@ module Smtlib = struct
   let rec pp fmt (hte : t) =
     match view hte with
     | Val v -> Value.Smtlib.pp fmt v
-    | Ptr _ -> assert false
-    | Symbol s -> Fmt.pf fmt "@[<hov 1>%a@]" Symbol.pp s
-    | List _ -> assert false
-    | App _ -> assert false
-    | Unop (ty, op, e) ->
-      Fmt.pf fmt "@[<hov 1>(%a@ %a)@]" Ty.Smtlib.pp_unop (ty, op) pp e
-    | Binop (ty, op, e1, e2) ->
-      Fmt.pf fmt "@[<hov 1>(%a@ %a@ %a)@]" Ty.Smtlib.pp_binop (ty, op) pp e1 pp
-        e2
-    | Triop _ -> assert false
+    | Ptr _ -> Fmt.failwith "Smtml.Expr.Smtlib.pp: Ptr has no SMT-LIB form"
+    | Symbol s -> Fmt.pf fmt "@[<hov 1>%a@]" Symbol.Smtlib.pp s
+    | List _ -> Fmt.failwith "Smtml.Expr.Smtlib.pp: List has no SMT-LIB form"
+    | App (s, args) ->
+      Fmt.pf fmt "@[<hov 1>(%a%a)@]" Symbol.Smtlib.pp s
+        (Fmt.list ~sep:Fmt.sp pp) args
+    | Unop (ty, op, e) -> pp_unop fmt ty op e
+    | Binop (ty, op, e1, e2) -> pp_binop fmt ty op e1 e2
+    | Triop (_, op, e1, e2, e3) ->
+      Fmt.pf fmt "@[<hov 1>(%a@ %a@ %a@ %a)@]" Ty.Smtlib.pp_triop op pp e1 pp e2
+        pp e3
     | Relop (ty, op, e1, e2) ->
-      Fmt.pf fmt "@[<hov 1>(%a@ %a@ %a)@]" Ty.Smtlib.pp_relop (ty, op) pp e1 pp
-        e2
-    | Cvtop _ -> assert false
-    | Naryop _ -> assert false
-    | Extract _ -> assert false
-    | Concat _ -> assert false
-    | Binder _ -> assert false
+      let sort = sort_of ty e1 in
+      Fmt.pf fmt "@[<hov 1>(%a@ %a@ %a)@]" Ty.Smtlib.pp_relop (sort, op) pp e1
+        pp e2
+    | Cvtop (ty, op, e) -> pp_cvtop fmt ty op e
+    | Naryop (ty, op, es) ->
+      let sort = sort_of_list ty es in
+      Fmt.pf fmt "@[<hov 1>(%a@ %a)@]" Ty.Smtlib.pp_naryop (sort, op)
+        (Fmt.list ~sep:Fmt.sp pp) es
+    | Extract (e, high, low) ->
+      Fmt.pf fmt "@[<hov 1>((_ extract %d %d)@ %a)@]" high low pp e
+    | Concat (e1, e2) -> Fmt.pf fmt "@[<hov 1>(concat@ %a@ %a)@]" pp e1 pp e2
+    | Binder (b, vars, body) -> pp_binder fmt b vars body
+
+  and sort_of ty e = match ty with Ty_none -> return_type e | t -> t
+
+  and sort_of_list ty = function e :: _ -> sort_of ty e | [] -> ty
+
+  and pp_unop fmt ty op e =
+    let sort = sort_of ty e in
+    match (sort, op) with
+    | Ty_fp _, (Ceil | Floor | Trunc | Nearest) ->
+      let rm =
+        match op with
+        | Ceil -> "RTP"
+        | Floor -> "RTN"
+        | Trunc -> "RTZ"
+        | Nearest -> "RNE"
+        | _ -> assert false
+      in
+      Fmt.pf fmt "@[<hov 1>(fp.roundToIntegral %s@ %a)@]" rm pp e
+    | Ty_fp _, Sqrt -> Fmt.pf fmt "@[<hov 1>(fp.sqrt RNE@ %a)@]" pp e
+    | Ty_regexp, Regexp_loop (i1, i2) ->
+      Fmt.pf fmt "@[<hov 1>((_ re.loop %d %d)@ %a)@]" i1 i2 pp e
+    | _ -> Fmt.pf fmt "@[<hov 1>(%a@ %a)@]" Ty.Smtlib.pp_unop (sort, op) pp e
+
+  and pp_binop fmt ty op e1 e2 =
+    let sort = sort_of ty e1 in
+    match (sort, op) with
+    | Ty_fp _, (Add | Sub | Mul | Div) ->
+      let name =
+        match op with
+        | Add -> "fp.add"
+        | Sub -> "fp.sub"
+        | Mul -> "fp.mul"
+        | Div -> "fp.div"
+        | _ -> assert false
+      in
+      Fmt.pf fmt "@[<hov 1>(%s RNE@ %a@ %a)@]" name pp e1 pp e2
+    | _ ->
+      Fmt.pf fmt "@[<hov 1>(%a@ %a@ %a)@]" Ty.Smtlib.pp_binop (sort, op) pp e1
+        pp e2
+
+  and pp_cvtop fmt ty op e =
+    match op with
+    | Zero_extend n -> Fmt.pf fmt "@[<hov 1>((_ zero_extend %d)@ %a)@]" n pp e
+    | Sign_extend n -> Fmt.pf fmt "@[<hov 1>((_ sign_extend %d)@ %a)@]" n pp e
+    | PromoteF32 -> Fmt.pf fmt "@[<hov 1>((_ to_fp 11 53) RNE@ %a)@]" pp e
+    | _ -> Fmt.pf fmt "@[<hov 1>(%a@ %a)@]" Ty.Smtlib.pp_cvtop (ty, op) pp e
+
+  and pp_binder fmt b vars body =
+    match b with
+    | Binder.Forall | Binder.Exists ->
+      let name = match b with Binder.Forall -> "forall" | _ -> "exists" in
+      let pp_var fmt v =
+        match view v with
+        | Symbol s ->
+          Fmt.pf fmt "(%a %a)" Symbol.Smtlib.pp s Ty.Smtlib.pp
+            (Symbol.type_of s)
+        | _ -> pp fmt v
+      in
+      Fmt.pf fmt "@[<hov 1>(%s (%a)@ %a)@]" name
+        (Fmt.list ~sep:Fmt.sp pp_var)
+        vars pp body
+    | Binder.Let_in ->
+      let pp_binding fmt v =
+        match view v with
+        | App (s, [ e ]) -> Fmt.pf fmt "(%a %a)" Symbol.Smtlib.pp s pp e
+        | _ -> pp fmt v
+      in
+      Fmt.pf fmt "@[<hov 1>(let (%a)@ %a)@]"
+        (Fmt.list ~sep:Fmt.sp pp_binding)
+        vars pp body
 end
 
 let inline_symbol_values map e =
