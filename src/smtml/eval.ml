@@ -177,8 +177,12 @@ module Int = struct
     | Add -> Z.add v1 v2
     | Sub -> Z.sub v1 v2
     | Mul -> Z.mul v1 v2
-    | Div -> Z.div v1 v2
-    | Rem -> Z.rem v1 v2
+    (* SMT-LIB semantics: [div] is the Euclidean division, and [rem] follows
+       z3, i.e. it is [mod] with the sign of the divisor. *)
+    | Div -> Z.ediv v1 v2
+    | Rem ->
+      let r = Z.erem v1 v2 in
+      if Z.sign v2 >= 0 then r else Z.neg r
     | Mod -> Z.erem v1 v2
     | Pow -> pow v1 v2
     | Min -> Z.min v1 v2
@@ -434,11 +438,18 @@ module Str = struct
     let op' = `Cvtop op in
     match op with
     | String_to_code ->
+      (* SMT-LIB: the code point of a single-character string, -1 otherwise *)
       let str = of_str 1 op' v in
-      to_int (Z.of_int (Char.code str.[0]))
+      if String.length str = 1 then to_int (Z.of_int (Char.code str.[0]))
+      else to_int Z.minus_one
     | String_from_code ->
-      let code = Z.to_int (of_int 1 op' v) in
-      to_str (String.make 1 (Char.chr code))
+      (* SMT-LIB: the empty string outside of [0, 196607]. Strings are made of
+         bytes, so larger code points cannot be represented. *)
+      let code = of_int 1 op' v in
+      if Z.lt code Z.zero || Z.gt code (Z.of_int 196607) then to_str ""
+      else if Z.leq code (Z.of_int 255) then
+        to_str (String.make 1 (Char.chr (Z.to_int code)))
+      else eval_error (`Unsupported_operator (op', Ty_str))
     | String_to_int -> begin
       let s = of_str 1 op' v in
       try to_int (Z.of_string s)
