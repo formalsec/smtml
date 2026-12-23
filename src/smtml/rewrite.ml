@@ -236,7 +236,7 @@ let rewrite_cmd type_map cmd ~no_simpls =
     (type_map, Get_value htes)
   | cmd -> (type_map, cmd)
 
-let rewrite script ~no_simpls =
+let rewrite ?(no_simpls = false) script =
   let _, cmds =
     List.fold_left
       (fun (type_map, cmds) cmd ->
