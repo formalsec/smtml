@@ -458,3 +458,238 @@ end
 
 include
   Dolmen.Smtlib2.Script.V2_6.Make (Loc) (Symbol) (Term) (Statement) (Extension)
+
+(** A syntax-only parser. Its term and statement callbacks build no AST and
+    touch no global state (such as [custom_sorts]), and it reports SMT-LIB
+    constructs that the real parser does not support. Errors are returned as
+    values (with monadic propagation) rather than raised as exceptions. *)
+module Syntax_only = struct
+  type problem =
+    { loc : Loc.t option
+    ; message : string
+    }
+
+  let error ?loc message = Error { loc; message }
+
+  let ( let* ) = Result.bind
+
+  let sequence xs =
+    let rec aux acc = function
+      | [] -> Ok (List.rev acc)
+      | x :: xs ->
+        let* x = x in
+        aux (x :: acc) xs
+    in
+    aux [] xs
+
+  module Term = struct
+    type t = (Symbol.t option, problem) result
+
+    let const ?loc id =
+      match (Symbol.namespace id, Symbol.name id) with
+      | Sort, Indexed { basename; indices } ->
+        let supported =
+          match (basename, indices) with
+          | "BitVec", [ n ] -> Option.is_some (int_of_string_opt n)
+          | "FloatingPoint", [ e; s ] ->
+            Option.is_some (int_of_string_opt e)
+            && Option.is_some (int_of_string_opt s)
+          | _ -> false
+        in
+        if supported then Ok (Some id)
+        else
+          error ?loc
+            (Fmt.str "unsupported indexed sort: (_ %s %s)" basename
+               (String.concat " " indices) )
+      | Term, Indexed { basename; indices } ->
+        begin match (basename, indices) with
+        | ("+oo" | "-oo" | "+zero" | "-zero" | "NaN"), [ e; s ]
+          when not
+                 ( (String.equal e "8" && String.equal s "24")
+                 || (String.equal e "11" && String.equal s "53") ) ->
+          error ?loc
+            (Fmt.str "unsupported floating-point format: (_ %s %s %s)" basename
+               e s )
+        | _ -> Ok (Some id)
+        end
+      | _ -> Ok (Some id)
+
+    let str ?loc:_ _ = Ok None
+
+    let int ?loc:_ _ = Ok None
+
+    let real ?loc:_ _ = Ok None
+
+    let hexa ?loc:_ _ = Ok None
+
+    let binary ?loc:_ _ = Ok None
+
+    let colon ?loc:_ symbol term =
+      let* _ = symbol in
+      let* _ = term in
+      Ok None
+
+    let as_ ?loc _ty _f _args =
+      error ?loc "unsupported term annotation: (as ...)"
+
+    let is_rne = function
+      | Some sym -> (
+        match Symbol.name sym with
+        | Simple name ->
+          String.equal name "roundNearestTiesToEven" || String.equal name "RNE"
+        | Indexed _ -> false )
+      | None -> false
+
+    let apply ?loc id args =
+      let* id = id in
+      let* args = sequence args in
+      match id with
+      | Some sym -> (
+        match (Symbol.namespace sym, Symbol.name sym) with
+        | _, Indexed { basename; indices } ->
+          let supported =
+            match (basename, indices, args) with
+            | "extract", [ h; l ], [ _ ] ->
+              Option.is_some (int_of_string_opt h)
+              && Option.is_some (int_of_string_opt l)
+            | "zero_extend", [ bits ], [ _ ] ->
+              Option.is_some (int_of_string_opt bits)
+            | "re.loop", [ i1; i2 ], [ _ ] ->
+              Option.is_some (int_of_string_opt i1)
+              && Option.is_some (int_of_string_opt i2)
+            | "to_fp", [ "11"; "53" ], [ rm; _ ] when is_rne rm -> true
+            | _ -> false
+          in
+          if supported then Ok None
+          else
+            error ?loc
+              (Fmt.str "unsupported indexed application: (_ %s %s)" basename
+                 (String.concat " " indices) )
+        | Sort, Simple name when String.equal name "Array" ->
+          if
+            List.length args = 2
+            && List.for_all (function Some _ -> true | None -> false) args
+          then Ok (Some sym)
+          else error ?loc "unsupported Array sort application"
+        | _ -> Ok None )
+      | None -> Ok None
+
+    let letand ?loc:_ vars body =
+      let* _ = sequence vars in
+      let* _ = body in
+      Ok None
+
+    let forall ?loc:_ vars body =
+      let* _ = sequence vars in
+      let* _ = body in
+      Ok None
+
+    let exists ?loc:_ vars body =
+      let* _ = sequence vars in
+      let* _ = body in
+      Ok None
+
+    let match_ ?loc _t _cases = error ?loc "unsupported term: match"
+
+    let sexpr ?loc _terms = error ?loc "unsupported s-expression"
+
+    let annot ?loc _term _attrs =
+      error ?loc "unsupported term annotation: (! ...)"
+  end
+
+  module Statement = struct
+    type t = (unit, problem) result
+
+    let sequence xs = sequence xs
+
+    let reset ?loc:_ () = Ok ()
+
+    let set_logic ?loc:_ _ = Ok ()
+
+    let set_option ?loc:_ term =
+      let* _ = term in
+      Ok ()
+
+    let exit ?loc:_ () = Ok ()
+
+    let push ?loc:_ _ = Ok ()
+
+    let pop ?loc:_ _ = Ok ()
+
+    let reset_assertions ?loc:_ () = Ok ()
+
+    let type_decl ?loc _id _arity =
+      error ?loc "unsupported command: declare-sort"
+
+    let type_def ?loc:_ _id _args ty =
+      let* _ = ty in
+      Ok ()
+
+    let datatypes ?loc _decs =
+      error ?loc "unsupported command: declare-datatype"
+
+    let fun_decl ?loc _id ts1 ts2 return_sort =
+      let* return_sort = return_sort in
+      let* ts1 = sequence ts1 in
+      let* ts2 = sequence ts2 in
+      let is_symbol = function Some _ -> true | None -> false in
+      match return_sort with
+      | Some _ when List.for_all is_symbol ts1 && List.for_all is_symbol ts2 ->
+        Ok ()
+      | _ -> error ?loc "unsupported declaration: non-simple sort"
+
+    let fun_def ?loc _id _vars _args _ret _body =
+      error ?loc "unsupported command: define-fun"
+
+    let funs_def_rec ?loc _defs =
+      error ?loc "unsupported command: define-fun-rec / define-funs-rec"
+
+    let assert_ ?loc:_ term =
+      let* _ = term in
+      Ok ()
+
+    let get_assertions ?loc:_ () = Ok ()
+
+    let check_sat ?loc:_ terms =
+      let* _ = sequence terms in
+      Ok ()
+
+    let get_model ?loc:_ () = Ok ()
+
+    let get_value ?loc:_ terms =
+      let* _ = sequence terms in
+      Ok ()
+
+    let get_assignment ?loc:_ () = Ok ()
+
+    let get_proof ?loc () = error ?loc "unsupported command: get-proof"
+
+    let get_unsat_core ?loc () =
+      error ?loc "unsupported command: get-unsat-core"
+
+    let get_unsat_assumptions ?loc () =
+      error ?loc "unsupported command: get-unsat-assumptions"
+
+    let get_info ?loc:_ term =
+      let* _ = term in
+      Ok ()
+
+    let get_option ?loc:_ term =
+      let* _ = term in
+      Ok ()
+
+    let echo ?loc:_ _ = Ok ()
+
+    let set_info ?loc:_ term =
+      let* _ = term in
+      Ok ()
+  end
+
+  module Extension = struct
+    let statement _ = None
+  end
+
+  include
+    Dolmen.Smtlib2.Script.V2_6.Make (Loc) (Symbol) (Term) (Statement)
+      (Extension)
+end

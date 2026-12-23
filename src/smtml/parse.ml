@@ -54,6 +54,39 @@ module Smtml = struct
 end
 
 module Smtlib = struct
+  module Diagnostic = struct
+    type kind =
+      | Syntax
+      | Lexing
+      | Unsupported
+
+    (** A single parse diagnostic: a span (1-based lines, 0-based columns,
+        matching Dolmen's conventions), a kind, and a human-readable message. *)
+    type t =
+      { start_line : int
+      ; start_column : int
+      ; end_line : int
+      ; end_column : int
+      ; kind : kind
+      ; message : string
+      }
+
+    let of_error ~kind file loc ~default message =
+      let loc = Dolmen.Std.Loc.loc file loc in
+      (* Dolmen reports a dummy location (line 0) for errors at end-of-input,
+       e.g. an unterminated parenthesised expression. Fall back to the end of
+       the script in that case. *)
+      let start_line, start_column =
+        if loc.start_line = 0 then default
+        else (loc.start_line, loc.start_column)
+      in
+      let end_line, end_column =
+        if loc.stop_line = 0 then (start_line, start_column)
+        else (loc.stop_line, loc.stop_column)
+      in
+      { start_line; start_column; end_line; end_column; kind; message }
+  end
+
   let parse_with_error parse =
     try Ok (Lazy.force (parse ())) with
     | Dolmen.Std.Loc.Syntax_error (loc, `Regular msg) ->
@@ -70,6 +103,52 @@ module Smtlib = struct
     parse_with_error @@ fun () ->
     let _, st = Smtlib.parse_all (`Contents ("<string>", s)) in
     st
+
+  (* 1-based line, 0-based column of the end of [s]. *)
+  let end_position script =
+    let line = ref 1 in
+    let col = ref 0 in
+    String.iter
+      (fun c ->
+        if Char.equal c '\n' then (
+          incr line;
+          col := 0 )
+        else incr col )
+      script;
+    (!line, !col)
+
+  let diagnostics s : Diagnostic.t list =
+    let file, next, cleanup =
+      Smtlib.Syntax_only.parse_input (`Contents ("<string>", s))
+    in
+    let default = end_position s in
+    let diagnostic kind loc message =
+      Diagnostic.of_error ~kind file loc ~default message
+    in
+    let rec loop acc =
+      match next () with
+      | None -> List.rev acc
+      | Some (Ok ()) -> loop acc
+      | Some (Error (problem : Smtlib.Syntax_only.problem)) ->
+        let loc =
+          match problem.loc with
+          | Some loc -> loc
+          | None -> Dolmen.Std.Loc.no_loc
+        in
+        loop (diagnostic Unsupported loc problem.message :: acc)
+      | exception Dolmen.Std.Loc.Syntax_error (loc, `Regular msg) ->
+        loop (diagnostic Syntax loc (Fmt.str "syntax error: %t" msg) :: acc)
+      | exception
+          Dolmen.Std.Loc.Syntax_error (loc, `Advanced (_, _, parsed, expected))
+        ->
+        let message =
+          Fmt.str "syntax error: expected %t, but found %t" expected parsed
+        in
+        loop (diagnostic Syntax loc message :: acc)
+      | exception Dolmen.Std.Loc.Lexing_error (loc, _, err) ->
+        loop (diagnostic Lexing loc (Fmt.str "lexing error: %s" err) :: acc)
+    in
+    Fun.protect ~finally:cleanup (fun () -> loop [])
 end
 
 let from_file filename =
