@@ -43,41 +43,39 @@ let write =
           update_entries (fun newer -> newer @ entries);
           Fmt.failwith "Failed to write log: %s@." (Printexc.to_string e) )
     in
-    at_exit close;
-    Sys.set_signal Sys.sigterm
-      (Sys.Signal_handle
-         (fun _ ->
-           close ();
-           exit 143 ) );
+    Utils.register_flush close;
     (* write *)
     fun ~model solver_name assumptions time status ->
       let entry = (solver_name, assumptions, model, time, status) in
       update_entries (fun entries -> entry :: entries)
 
 (** [with_timing ~use f] runs [f]. If query logging is enabled, it also passes
-    the result and elapsed time (in nanoseconds) to [use]. If [f] raises, [use]
-    is not called. *)
+    the result and elapsed span to [use]. If [f] raises, [use] is not called
+    (there is no status to record). *)
 let with_timing ~use f =
   match query_log_path with
   | None -> f ()
   | Some _ ->
-    let counter = Mtime_clock.counter () in
-    let res = f () in
-    use res (Mtime.Span.to_uint64_ns (Mtime_clock.count counter));
-    res
+    Utils.with_span
+      ~finally:(fun res span ->
+        match res with Ok res -> use res span | Error _ -> () )
+      f
 
 let check ~solver ~assumptions f =
   with_timing
-    ~use:(fun res time_ns ->
+    ~use:(fun res span ->
       (* Assumptions are reversed only when logging, to preserve the
          historical log format without paying for it otherwise. *)
-      write ~model:false solver (List.rev assumptions) time_ns res )
+      write ~model:false solver (List.rev assumptions)
+        (Mtime.Span.to_uint64_ns span)
+        res )
     f
 
 let model ~solver ~assumptions f =
   with_timing
-    ~use:(fun res time_ns ->
-      write ~model:true solver (assumptions ()) time_ns
+    ~use:(fun res span ->
+      write ~model:true solver (assumptions ())
+        (Mtime.Span.to_uint64_ns span)
         (* TODO: can no model actually mean `Unsat? *)
         (if Option.is_some res then `Sat else `Unknown) )
     f
