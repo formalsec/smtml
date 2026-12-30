@@ -91,12 +91,22 @@ Example: Bitvector arithmetic
 {@ocaml[
 # open Smtml;;
 # let cond =
-  let x = Typed.const Typed.Types.bitv8 "x" in
-  let y = Typed.const Typed.Types.bitv8 "y" in
-  let sum = Typed.Bitv8.add x y in
-  let num = Typed.Bitv8.v (Bitvector.of_int8 42) in
-  Typed.Bitv8.eq sum num;;
-val cond : bool Typed.expr = (bool.eq (i8.add x y) 42)
+    let x = Typed.const Typed.Types.bitv8 "x" in
+    let y = Typed.const Typed.Types.bitv8 "y" in
+    let x_plus_y = Typed.Bitv8.add x y in
+    let x_plus_y_eq_42 =
+      Typed.Bitv8.eq
+        x_plus_y
+        (Typed.Bitv8.v (Bitvector.of_int8 42))
+    in
+    let x_eq_2 =
+      Typed.Bitv8.eq x
+        (Typed.Bitv8.v (Bitvector.of_int8 2))
+    in
+    Typed.Bool.and_
+      x_eq_2
+      x_plus_y_eq_42;;
+val cond : Typed.Bool.t = (bool.and (bool.eq x 2) (bool.eq (i8.add x y) 42))
 ]}
 
 {1:checking Checking Satisfiability}
@@ -118,8 +128,8 @@ Extract values from satisfiable constraints:
 {@ocaml[
 # let model = Z3.model solver |> Option.get;;
 val model : Model.t = (model
-    (x i8 9)
-    (y i8 33))
+    (x i8 2)
+    (y i8 40))
 # let x_val =
   let x = Symbol.make_const (Ty_bitv 8) "x" in
   Model.evaluate model x;;

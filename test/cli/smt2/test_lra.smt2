@@ -1,5 +1,6 @@
 (declare-fun x () Real)
 (declare-fun y () Real)
+(assert (> x 0.0))
 (assert (= y (* x x)))
 (assert (= y 4.0))
 (check-sat)
