@@ -42,6 +42,7 @@
   params
   parse
   parser
+  perf_logger
   query_logger
   regression_model_default
   rewrite
@@ -60,7 +61,7 @@
   utils
   value
   z3_mappings)
- (private_modules lexer parser lru query_logger)
+ (private_modules lexer parser lru perf_logger query_logger)
  (flags
   (:standard -open Smtml_prelude)
   (:standard -open Smtzilla_utils))
