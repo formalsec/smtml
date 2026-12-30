@@ -1203,7 +1203,7 @@ module Make (M_with_make : M_with_make) : S_with_fresh = struct
         match Stack.top_opt s.ctx with
         | None -> Fmt.failwith "Solver.add: current solver context not found"
         | Some ctx ->
-          if Option.is_some Utils.query_log_path then
+          if Query_logger.is_enabled then
             s.unchecked_assumptions <-
               List.rev_append exprs s.unchecked_assumptions;
           let ctx, exprs = Encoder.encode_exprs ctx exprs in
@@ -1215,7 +1215,7 @@ module Make (M_with_make : M_with_make) : S_with_fresh = struct
         match Stack.top_opt s.ctx with
         | None -> Fmt.failwith "Solver.check: invalid solver stack state"
         | Some ctx ->
-          if Option.is_some Utils.query_log_path then (
+          if Query_logger.is_enabled then (
             s.assumptions <- s.unchecked_assumptions @ s.assumptions;
             s.unchecked_assumptions <- [];
             s.last_assumptions <- assumptions );
@@ -1227,11 +1227,10 @@ module Make (M_with_make : M_with_make) : S_with_fresh = struct
             else None
           in
           let res =
-            Utils.check_log_query
-              (fun () ->
-                M.Solver.check s.solver ~ctx:ctx.syms
-                  ~assumptions:encoded_assuptions )
-              M.Internals.name (List.rev assumptions)
+            Query_logger.check ~solver:M.Internals.name ~assumptions
+            @@ fun () ->
+            M.Solver.check s.solver ~ctx:ctx.syms
+              ~assumptions:encoded_assuptions
           in
           Option.iter
             (fun usage_before ->
@@ -1243,11 +1242,10 @@ module Make (M_with_make : M_with_make) : S_with_fresh = struct
       let model { solver; last_ctx; assumptions; last_assumptions; _ } =
         match last_ctx with
         | Some ctx ->
-          Utils.model_log_query
-            (fun () ->
-              M.Solver.model solver |> Option.map (fun m -> { model = m; ctx }) )
-            M.Internals.name
-            (List.rev_append assumptions (List.rev last_assumptions))
+          Query_logger.model ~solver:M.Internals.name ~assumptions:(fun () ->
+            List.rev_append assumptions (List.rev last_assumptions) )
+          @@ fun () ->
+          M.Solver.model solver |> Option.map (fun m -> { model = m; ctx })
         | None ->
           Fmt.failwith "model: Trying to fetch model before check-sat call"
 
