@@ -15,6 +15,5 @@ let test_merge () =
     (Some (`Float 30.0))
     (Statistics.merge s1 s2 |> Map.find_opt "time")
 
-let () =
-  Alcotest.run "Statistics"
-    [ ("Statistics", [ Alcotest.test_case "test_merge" `Quick test_merge ]) ]
+let tests =
+  [ ("Statistics", [ Alcotest.test_case "test_merge" `Quick test_merge ]) ]

@@ -3,16 +3,16 @@
 (* Written by the Smtml programmers *)
 
 open Smtml
-open Smtml_test_solver
 
 let is_available () =
   Alcotest.(check bool) "Z3 is_available" true Z3_mappings.is_available
 
-let () =
-  let module Z3_opt = Test_optimizer.Make (Z3_mappings) in
-  let module Z3_solv = Test_solver.Make (Z3_mappings) in
-  let module Z3_bindings = Test_bindings.Make (Z3_mappings.M) in
-  Alcotest.run "Z3"
+let tests =
+  if not Z3_mappings.is_available then Smtml_test.Test_harness.unavailable
+  else
+    let module Z3_opt = Test_optimizer.Make (Z3_mappings) in
+    let module Z3_solv = Test_solver.Make (Z3_mappings) in
+    let module Z3_bindings = Test_bindings.Make (Z3_mappings.M) in
     [ ("is_available", [ Alcotest.test_case "is_available" `Quick is_available ])
     ; Z3_opt.test
     ; Z3_solv.test_params
@@ -24,7 +24,7 @@ let () =
     ; Z3_solv.test_array_model
     ; Z3_solv.test_array_const
     ; ( "test_bv_ext_rotate"
-      , [ Alcotest.test_case "test_bv_ext_rotate" `Quick
+      , [ Alcotest.test_case "test_bv_ext_rotate" `Slow
             (Z3_solv.with_solver Z3_solv.test_bv_ext_rotate)
         ] )
     ; Z3_solv.test_fp

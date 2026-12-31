@@ -61,18 +61,16 @@ let test_typed_api_consistency () =
     (Ty.Ty_bitv 8)
     (Expr.ty (unwrap (List.hd bytes)))
 
-let () =
-  Alcotest.run "Typed_Bit_Extraction"
-    [ ( "Typed_Bit_Extraction"
-      , [ Alcotest.test_case "test_basic_bit_extraction" `Quick
-            test_basic_bit_extraction
-        ; Alcotest.test_case "test_non_byte_aligned" `Quick
-            test_non_byte_aligned
-        ; Alcotest.test_case "test_width_verification" `Quick
-            test_width_verification
-        ; Alcotest.test_case "test_boundary_conditions" `Quick
-            test_boundary_conditions
-        ; Alcotest.test_case "test_typed_api_consistency" `Quick
-            test_typed_api_consistency
-        ] )
-    ]
+let tests =
+  [ ( "Typed_Bit_Extraction"
+    , [ Alcotest.test_case "test_basic_bit_extraction" `Quick
+          test_basic_bit_extraction
+      ; Alcotest.test_case "test_non_byte_aligned" `Quick test_non_byte_aligned
+      ; Alcotest.test_case "test_width_verification" `Quick
+          test_width_verification
+      ; Alcotest.test_case "test_boundary_conditions" `Quick
+          test_boundary_conditions
+      ; Alcotest.test_case "test_typed_api_consistency" `Quick
+          test_typed_api_consistency
+      ] )
+  ]

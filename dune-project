@@ -110,7 +110,10 @@
   (sherlodoc :with-doc)
   ;; Test dependencies
   (afl-persistent :with-test)
-  (alcotest :with-test)
+  (alcotest
+   (and
+    (>= "1.7")
+    :with-test))
   (bisect_ppx
    (and
     :with-dev-setup

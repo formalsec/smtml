@@ -27,5 +27,5 @@ module Make (M : Mappings_intf.S) = struct
 
   let test =
     ( "test_optimizer"
-    , [ Alcotest.test_case "test_optimizer" `Quick test_optimizer ] )
+    , [ Alcotest.test_case "test_optimizer" `Slow test_optimizer ] )
 end

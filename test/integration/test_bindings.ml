@@ -35,5 +35,5 @@ module Make (Mappings : Smtml.Mappings_intf.M) = struct
       true
 
   let test_adt =
-    ("test_adt", [ Alcotest.test_case "test_simple_adt" `Quick test_simple_adt ])
+    ("test_adt", [ Alcotest.test_case "test_simple_adt" `Slow test_simple_adt ])
 end

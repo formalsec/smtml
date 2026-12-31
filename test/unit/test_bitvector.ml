@@ -248,55 +248,53 @@ let test_bvshifts () =
   check (bvashr one32 (make (z 33) 32)) (make Z.zero 32);
   check (ashr one32 (make (z 33) 32)) (make Z.zero 32)
 
-let () =
-  Alcotest.run "Bitvector"
-    [ ( "bitvector"
-      , [ Alcotest.test_case "test_make" `Quick test_make
-        ; Alcotest.test_case "test_equal" `Quick test_equal
-        ; Alcotest.test_case "test_eqz" `Quick test_eqz
-        ; Alcotest.test_case "test_eq_one" `Quick test_eq_one
-        ; Alcotest.test_case "test_neg" `Quick test_neg
-        ; Alcotest.test_case "test_clz" `Quick test_clz
-        ; Alcotest.test_case "test_ctz" `Quick test_ctz
-        ; Alcotest.test_case "test_popcnt" `Quick test_popcnt
-        ; Alcotest.test_case "test_add" `Quick test_add
-        ; Alcotest.test_case "test_sub" `Quick test_sub
-        ; Alcotest.test_case "test_mul" `Quick test_mul
-        ; Alcotest.test_case "test_div" `Quick test_div
-        ; Alcotest.test_case "test_div_u" `Quick test_div_u
-        ; Alcotest.test_case "test_logical_ops" `Quick test_logical_ops
-        ; Alcotest.test_case "test_shl" `Quick test_shl
-        ; Alcotest.test_case "test_lshr" `Quick test_lshr
-        ; Alcotest.test_case "test_ashr" `Quick test_ashr
-        ; Alcotest.test_case "test_comparisons" `Quick test_comparisons
-        ; Alcotest.test_case "test_rotate_left_one" `Quick test_rotate_left_one
-        ; Alcotest.test_case "test_rotate_left_negative" `Quick
-            test_rotate_left_negative
-        ; Alcotest.test_case "test_rotate_right_one" `Quick
-            test_rotate_right_one
-        ; Alcotest.test_case "test_rotate_right_negative" `Quick
-            test_rotate_right_negative
-        ; Alcotest.test_case "test_extensions" `Quick test_extensions
-        ; Alcotest.test_case "test_extract_i8" `Quick test_extract_i8
-        ; Alcotest.test_case "test_extract_i16_from_start" `Quick
-            test_extract_i16_from_start
-        ; Alcotest.test_case "test_extract_i16_different_size" `Quick
-            test_extract_i16_different_size
-        ; Alcotest.test_case "test_extract_i32_to_end" `Quick
-            test_extract_i32_to_end
-        ; Alcotest.test_case "test_extract_i64_entire" `Quick
-            test_extract_i64_entire
-        ; Alcotest.test_case "test_extract_i32_single_bit" `Quick
-            test_extract_i32_single_bit
-        ; Alcotest.test_case "test_extract_i64_single_bit" `Quick
-            test_extract_i64_single_bit_one
-        ; Alcotest.test_case "test_concat_i8_i8" `Quick test_concat_i8_i8
-        ; Alcotest.test_case "test_concat_i16_i16" `Quick test_concat_i16_i16
-        ; Alcotest.test_case "test_concat_i32_i32" `Quick test_concat_i32_i32
-        ; Alcotest.test_case "test_concat_i64_i64" `Quick test_concat_i64_i64
-        ; Alcotest.test_case "test_concat_mixed_sizes" `Quick
-            test_concat_mixed_sizes
-        ; Alcotest.test_case "test_to_int32" `Quick test_to_int32
-        ; Alcotest.test_case "test_bvshifts" `Quick test_bvshifts
-        ] )
-    ]
+let tests =
+  [ ( "bitvector"
+    , [ Alcotest.test_case "test_make" `Quick test_make
+      ; Alcotest.test_case "test_equal" `Quick test_equal
+      ; Alcotest.test_case "test_eqz" `Quick test_eqz
+      ; Alcotest.test_case "test_eq_one" `Quick test_eq_one
+      ; Alcotest.test_case "test_neg" `Quick test_neg
+      ; Alcotest.test_case "test_clz" `Quick test_clz
+      ; Alcotest.test_case "test_ctz" `Quick test_ctz
+      ; Alcotest.test_case "test_popcnt" `Quick test_popcnt
+      ; Alcotest.test_case "test_add" `Quick test_add
+      ; Alcotest.test_case "test_sub" `Quick test_sub
+      ; Alcotest.test_case "test_mul" `Quick test_mul
+      ; Alcotest.test_case "test_div" `Quick test_div
+      ; Alcotest.test_case "test_div_u" `Quick test_div_u
+      ; Alcotest.test_case "test_logical_ops" `Quick test_logical_ops
+      ; Alcotest.test_case "test_shl" `Quick test_shl
+      ; Alcotest.test_case "test_lshr" `Quick test_lshr
+      ; Alcotest.test_case "test_ashr" `Quick test_ashr
+      ; Alcotest.test_case "test_comparisons" `Quick test_comparisons
+      ; Alcotest.test_case "test_rotate_left_one" `Quick test_rotate_left_one
+      ; Alcotest.test_case "test_rotate_left_negative" `Quick
+          test_rotate_left_negative
+      ; Alcotest.test_case "test_rotate_right_one" `Quick test_rotate_right_one
+      ; Alcotest.test_case "test_rotate_right_negative" `Quick
+          test_rotate_right_negative
+      ; Alcotest.test_case "test_extensions" `Quick test_extensions
+      ; Alcotest.test_case "test_extract_i8" `Quick test_extract_i8
+      ; Alcotest.test_case "test_extract_i16_from_start" `Quick
+          test_extract_i16_from_start
+      ; Alcotest.test_case "test_extract_i16_different_size" `Quick
+          test_extract_i16_different_size
+      ; Alcotest.test_case "test_extract_i32_to_end" `Quick
+          test_extract_i32_to_end
+      ; Alcotest.test_case "test_extract_i64_entire" `Quick
+          test_extract_i64_entire
+      ; Alcotest.test_case "test_extract_i32_single_bit" `Quick
+          test_extract_i32_single_bit
+      ; Alcotest.test_case "test_extract_i64_single_bit" `Quick
+          test_extract_i64_single_bit_one
+      ; Alcotest.test_case "test_concat_i8_i8" `Quick test_concat_i8_i8
+      ; Alcotest.test_case "test_concat_i16_i16" `Quick test_concat_i16_i16
+      ; Alcotest.test_case "test_concat_i32_i32" `Quick test_concat_i32_i32
+      ; Alcotest.test_case "test_concat_i64_i64" `Quick test_concat_i64_i64
+      ; Alcotest.test_case "test_concat_mixed_sizes" `Quick
+          test_concat_mixed_sizes
+      ; Alcotest.test_case "test_to_int32" `Quick test_to_int32
+      ; Alcotest.test_case "test_bvshifts" `Quick test_bvshifts
+      ] )
+  ]

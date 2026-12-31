@@ -3,15 +3,15 @@
 (* Written by the Smtml programmers *)
 
 open Smtml
-open Smtml_test_solver
 
 let is_available () =
   Alcotest.(check bool)
     "Colibri2 is_available" true Colibri2_mappings.is_available
 
-let () =
-  let module C2 = Test_solver.Make (Colibri2_mappings) in
-  Alcotest.run "Colibri2"
+let tests =
+  if not Colibri2_mappings.is_available then Smtml_test.Test_harness.unavailable
+  else
+    let module C2 = Test_solver.Make (Colibri2_mappings) in
     [ ("is_available", [ Alcotest.test_case "is_available" `Quick is_available ])
     ; C2.test_params
     ; C2.test_cached

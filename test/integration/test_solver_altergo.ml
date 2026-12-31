@@ -3,15 +3,15 @@
 (* Written by the Smtml programmers *)
 
 open Smtml
-open Smtml_test_solver
 
 let is_available () =
   Alcotest.(check bool)
     "Alt-ergo is_available" true Altergo_mappings.is_available
 
-let () =
-  let module Alt_ergo = Test_solver.Make (Altergo_mappings) in
-  Alcotest.run "Alt-ergo"
+let tests =
+  if not Altergo_mappings.is_available then Smtml_test.Test_harness.unavailable
+  else
+    let module Alt_ergo = Test_solver.Make (Altergo_mappings) in
     [ ("is_available", [ Alcotest.test_case "is_available" `Quick is_available ])
     ; Alt_ergo.test_params
     ; Alt_ergo.test_cached

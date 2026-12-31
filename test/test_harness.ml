@@ -29,6 +29,36 @@ let assert_unsat ?f result = assert_expected_sat ?f `Unsat result
 
 let check a b = Alcotest.check expr_testable "expression equality" b a
 
+(** The contract every test library's aggregator module must satisfy: a single
+    [tests] value listing its Alcotest suites. *)
+module type Suite = sig
+  val tests : unit Alcotest.test list
+end
+
+(** Prefix every suite name, e.g. [prefix "unit.eval" suites] turns a suite
+    [( "Int_test.unop", cases )] into [( "unit.eval.Int_test.unop", cases )]. *)
+let prefix p = List.map (fun (name, cases) -> (p ^ "." ^ name, cases))
+
+(** Register a test module's suites under [name]: a single suite takes the name
+    [name] itself, dropping its inner name; several suites are each prefixed
+    with [name]. Used by the generated aggregators. *)
+let register name = function
+  | [ (_, cases) ] -> [ (name, cases) ]
+  | suites -> prefix name suites
+
+(** Run [f] when [cond] holds, otherwise skip the test case. Use for cases that
+    need one or more optional solver backends. *)
+let skip_unless cond f () = if cond then f () else Alcotest.skip ()
+
+(** A one-case suite that reports as skipped, for solver test suites whose
+    backend is not installed. Keeps the suite visible in test listings and
+    reports instead of silently vanishing. *)
+let unavailable : unit Alcotest.test list =
+  [ ( "unavailable"
+    , [ Alcotest.test_case "not installed" `Quick (fun () -> Alcotest.skip ()) ]
+    )
+  ]
+
 module Infix = struct
   let true_ = value True
 

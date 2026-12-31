@@ -147,16 +147,15 @@ let test_typed () =
   | Unop (ty, Array_const, _) -> Alcotest.check ty_testable "const node" arr ty
   | _ -> Alcotest.fail "expected an Array_const node"
 
-let () =
-  Alcotest.run "Array unit tests"
-    [ ( "test_array"
-      , [ Alcotest.test_case "test_ty" `Quick test_ty
-        ; Alcotest.test_case "test_expr" `Quick test_expr
-        ; Alcotest.test_case "test_value" `Quick test_value
-        ; Alcotest.test_case "test_eval" `Quick test_eval
-        ; Alcotest.test_case "test_equal" `Quick test_equal
-        ; Alcotest.test_case "test_semantic_equal" `Quick test_semantic_equal
-        ; Alcotest.test_case "test_array_indices" `Quick test_array_indices
-        ; Alcotest.test_case "test_typed" `Quick test_typed
-        ] )
-    ]
+let tests =
+  [ ( "test_array"
+    , [ Alcotest.test_case "test_ty" `Quick test_ty
+      ; Alcotest.test_case "test_expr" `Quick test_expr
+      ; Alcotest.test_case "test_value" `Quick test_value
+      ; Alcotest.test_case "test_eval" `Quick test_eval
+      ; Alcotest.test_case "test_equal" `Quick test_equal
+      ; Alcotest.test_case "test_semantic_equal" `Quick test_semantic_equal
+      ; Alcotest.test_case "test_array_indices" `Quick test_array_indices
+      ; Alcotest.test_case "test_typed" `Quick test_typed
+      ] )
+  ]
