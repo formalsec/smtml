@@ -1,0 +1,7 @@
+(declare-const s String)
+(assert (= (+ (str.len "abc") (str.len s)) 6))
+(check-sat)
+(assert (< (str.len "abc") (str.len "abcd")))
+(check-sat)
+(assert (= (- (str.len s)) (- 3)))
+(check-sat)

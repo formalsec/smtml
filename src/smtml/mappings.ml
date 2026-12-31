@@ -936,7 +936,7 @@ module Make (M_with_make : M_with_make) : S_with_fresh = struct
                 Symbol.pp sym
           in
           let ty = get_type @@ Symbol.type_of sym in
-          let tys = List.map (fun e -> get_type @@ Expr.ty e) args in
+          let tys = List.map (fun e -> get_type @@ Expr.return_type e) args in
           let ctx, arguments = encode_exprs ctx args in
           let ctx, func =
             match Smap.find_opt sym ctx.syms with

@@ -81,21 +81,24 @@ let rec rewrite_expr (type_map, expr_map) hte ~no_simpls =
     let rm = rewrite_expr (type_map, expr_map) rm ~no_simpls in
     let a = rewrite_expr (type_map, expr_map) a ~no_simpls in
     let b = rewrite_expr (type_map, expr_map) b ~no_simpls in
-    let ty = rewrite_ty Ty_none [ Expr.ty a; Expr.ty b ] in
+    let ty = rewrite_ty Ty_none [ Expr.return_type a; Expr.return_type b ] in
     Expr.app { sym with ty } [ rm; a; b ]
   | App (({ name = Simple "fp.fma"; _ } as sym), [ rm; a; b; c ]) ->
     let rm = rewrite_expr (type_map, expr_map) rm ~no_simpls in
     let a = rewrite_expr (type_map, expr_map) a ~no_simpls in
     let b = rewrite_expr (type_map, expr_map) b ~no_simpls in
     let c = rewrite_expr (type_map, expr_map) c ~no_simpls in
-    let ty = rewrite_ty Ty_none [ Expr.ty a; Expr.ty b; Expr.ty c ] in
+    let ty =
+      rewrite_ty Ty_none
+        [ Expr.return_type a; Expr.return_type b; Expr.return_type c ]
+    in
     Expr.app { sym with ty } [ rm; a; b; c ]
   | App
       ( ({ name = Simple ("fp.sqrt" | "fp.roundToIntegral"); _ } as sym)
       , [ rm; a ] ) ->
     let rm = rewrite_expr (type_map, expr_map) rm ~no_simpls in
     let a = rewrite_expr (type_map, expr_map) a ~no_simpls in
-    let ty = rewrite_ty Ty_none [ Expr.ty a ] in
+    let ty = rewrite_ty Ty_none [ Expr.return_type a ] in
     Expr.app { sym with ty } [ rm; a ]
   | App (sym, htes) ->
     let sym =
@@ -106,17 +109,17 @@ let rec rewrite_expr (type_map, expr_map) hte ~no_simpls =
     Expr.app sym (List.map (rewrite_expr (type_map, expr_map) ~no_simpls) htes)
   | Unop (ty, op, hte) ->
     let hte = rewrite_expr (type_map, expr_map) hte ~no_simpls in
-    let ty = rewrite_ty ty [ Expr.ty hte ] in
+    let ty = rewrite_ty ty [ Expr.return_type hte ] in
     if no_simpls then Expr.raw_unop ty op hte else Expr.unop ty op hte
   | Binop (ty, Select, hte1, hte2) ->
     let hte1 = rewrite_expr (type_map, expr_map) hte1 ~no_simpls in
     let hte2 = rewrite_expr (type_map, expr_map) hte2 ~no_simpls in
     let elem_ty =
-      match Expr.ty hte1 with
+      match Expr.return_type hte1 with
       | Ty_array (index, elem) ->
-        if not (Ty.equal (Expr.ty hte2) index) then
+        if not (Ty.equal (Expr.return_type hte2) index) then
           Fmt.failwith "select: expected index type %a, got %a" Ty.pp index
-            Ty.pp (Expr.ty hte2)
+            Ty.pp (Expr.return_type hte2)
         else elem
       | ty -> Fmt.failwith "select: expected array type, got %a" Ty.pp ty
     in
@@ -129,7 +132,7 @@ let rec rewrite_expr (type_map, expr_map) hte ~no_simpls =
   | Binop (ty, op, hte1, hte2) ->
     let hte1 = rewrite_expr (type_map, expr_map) hte1 ~no_simpls in
     let hte2 = rewrite_expr (type_map, expr_map) hte2 ~no_simpls in
-    let ty = rewrite_ty ty [ Expr.ty hte1; Expr.ty hte2 ] in
+    let ty = rewrite_ty ty [ Expr.return_type hte1; Expr.return_type hte2 ] in
     if no_simpls then Expr.raw_binop ty op hte1 hte2
     else Expr.binop ty op hte1 hte2
   | Triop (ty, Store, hte1, hte2, hte3) ->
@@ -137,14 +140,14 @@ let rec rewrite_expr (type_map, expr_map) hte ~no_simpls =
     let hte2 = rewrite_expr (type_map, expr_map) hte2 ~no_simpls in
     let hte3 = rewrite_expr (type_map, expr_map) hte3 ~no_simpls in
     let arr_ty =
-      match Expr.ty hte1 with
+      match Expr.return_type hte1 with
       | Ty_array (index, elem) as arr_ty ->
-        if not (Ty.equal (Expr.ty hte2) index) then
+        if not (Ty.equal (Expr.return_type hte2) index) then
           Fmt.failwith "store: expected index type %a, got %a" Ty.pp index Ty.pp
-            (Expr.ty hte2)
-        else if not (Ty.equal (Expr.ty hte3) elem) then
+            (Expr.return_type hte2)
+        else if not (Ty.equal (Expr.return_type hte3) elem) then
           Fmt.failwith "store: expected element type %a, got %a" Ty.pp elem
-            Ty.pp (Expr.ty hte3)
+            Ty.pp (Expr.return_type hte3)
         else arr_ty
       | ty -> Fmt.failwith "store: expected array type, got %a" Ty.pp ty
     in
@@ -167,12 +170,12 @@ let rec rewrite_expr (type_map, expr_map) hte ~no_simpls =
   | Relop (ty, op, hte1, hte2) ->
     let hte1 = rewrite_expr (type_map, expr_map) hte1 ~no_simpls in
     let hte2 = rewrite_expr (type_map, expr_map) hte2 ~no_simpls in
-    let ty = rewrite_ty ty [ Expr.ty hte1; Expr.ty hte2 ] in
+    let ty = rewrite_ty ty [ Expr.return_type hte1; Expr.return_type hte2 ] in
     if no_simpls then Expr.raw_relop ty op hte1 hte2
     else Expr.relop ty op hte1 hte2
   | Cvtop (ty, op, hte) ->
     let hte = rewrite_expr (type_map, expr_map) hte ~no_simpls in
-    let ty = rewrite_ty ty [ Expr.ty hte ] in
+    let ty = rewrite_ty ty [ Expr.return_type hte ] in
     if no_simpls then Expr.raw_cvtop ty op hte else Expr.cvtop ty op hte
   | Naryop (ty, op, htes) ->
     let htes = List.map (rewrite_expr (type_map, expr_map) ~no_simpls) htes in

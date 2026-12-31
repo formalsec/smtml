@@ -139,3 +139,32 @@ Test SMT-LIB bitvector shifts (not reduced modulo the width):
 Test SMT-LIB fp.min/fp.max return the non-NaN operand:
   $ smtml run test_fp_minmax.smt2
   unsat
+
+Operators whose result type differs from their operand type (e.g. str.len
+returns Int but stays a String-theory operation internally). The
+uninterpreted-function and array cases must also work without constant
+folding, i.e. with --no-simpls:
+  $ smtml run test_str_len_uninterpreted.smt2
+  sat
+  sat
+  sat
+  $ smtml run --no-simpls test_str_len_uninterpreted.smt2
+  sat
+  sat
+  sat
+  $ smtml run test_str_len_neg.smt2
+  sat
+  $ smtml run --no-simpls test_str_len_neg.smt2
+  sat
+  $ smtml run test_str_len_arith.smt2
+  sat
+  sat
+  sat
+  $ smtml run --no-simpls test_str_len_arith.smt2
+  sat
+  sat
+  sat
+  $ smtml run test_str_len_array.smt2
+  sat
+  $ smtml run --no-simpls test_str_len_array.smt2
+  sat
