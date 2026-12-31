@@ -47,9 +47,9 @@ module Make (M : Mappings_intf.S_with_fresh) = struct
 
   let test_params =
     ( "test_params"
-    , [ Alcotest.test_case "test_default_params" `Quick
+    , [ Alcotest.test_case "test_default_params" `Slow
           (with_solver test_default_params)
-      ; Alcotest.test_case "test_solver_params" `Quick
+      ; Alcotest.test_case "test_solver_params" `Slow
           (with_solver test_solver_params)
       ] )
 
@@ -85,9 +85,8 @@ module Make (M : Mappings_intf.S_with_fresh) = struct
 
   let test_cached =
     ( "test_cached"
-    , [ Alcotest.test_case "test_cache_hits" `Quick
-          (with_solver test_cache_hits)
-      ; Alcotest.test_case "test_cache_get_model" `Quick
+    , [ Alcotest.test_case "test_cache_hits" `Slow (with_solver test_cache_hits)
+      ; Alcotest.test_case "test_cache_get_model" `Slow
           (with_solver test_cache_get_model)
       ] )
 
@@ -185,16 +184,16 @@ module Make (M : Mappings_intf.S_with_fresh) = struct
 
   let test_lia =
     ( "test_lia"
-    , [ Alcotest.test_case "test_lia_0" `Quick (with_solver test_lia_0)
-      ; Alcotest.test_case "test_lia_1" `Quick (with_solver test_lia_1)
-      ; Alcotest.test_case "test_distinct" `Quick (with_solver test_distinct)
-      ; Alcotest.test_case "test_exp_large" `Quick (with_solver test_exp_large)
-      ; Alcotest.test_case "test_int_mod" `Quick (with_solver test_int_mod)
+    , [ Alcotest.test_case "test_lia_0" `Slow (with_solver test_lia_0)
+      ; Alcotest.test_case "test_lia_1" `Slow (with_solver test_lia_1)
+      ; Alcotest.test_case "test_distinct" `Slow (with_solver test_distinct)
+      ; Alcotest.test_case "test_exp_large" `Slow (with_solver test_exp_large)
+      ; Alcotest.test_case "test_int_mod" `Slow (with_solver test_int_mod)
       ] )
 
   let test_lra =
     ( "test_lra"
-    , [ Alcotest.test_case "test_lra" `Quick
+    , [ Alcotest.test_case "test_lra" `Slow
           (with_solver (fun solver_module ->
              let module Solver = (val solver_module : Solver_intf.S) in
              let solver = Solver.create () in
@@ -306,12 +305,12 @@ module Make (M : Mappings_intf.S_with_fresh) = struct
 
   let test_bv =
     ( "test_bv"
-    , [ Alcotest.test_case "test_bv_8" `Quick (with_solver test_bv_8)
-      ; Alcotest.test_case "test_bv_32" `Quick (with_solver test_bv_32)
-      ; Alcotest.test_case "test_arbitrary_bv" `Quick
+    , [ Alcotest.test_case "test_bv_8" `Slow (with_solver test_bv_8)
+      ; Alcotest.test_case "test_bv_32" `Slow (with_solver test_bv_32)
+      ; Alcotest.test_case "test_arbitrary_bv" `Slow
           (with_solver test_arbitrary_bv)
-      ; Alcotest.test_case "test_bv_rotate" `Quick (with_solver test_bv_rotate)
-      ; Alcotest.test_case "test_smod" `Quick (with_solver test_bv_smod)
+      ; Alcotest.test_case "test_bv_rotate" `Slow (with_solver test_bv_rotate)
+      ; Alcotest.test_case "test_smod" `Slow (with_solver test_bv_smod)
       ] )
 
   let test_array_select_store solver_module =
@@ -360,11 +359,11 @@ module Make (M : Mappings_intf.S_with_fresh) = struct
 
   let test_array =
     ( "test_array"
-    , [ Alcotest.test_case "test_array_select_store" `Quick
+    , [ Alcotest.test_case "test_array_select_store" `Slow
           (with_solver test_array_select_store)
-      ; Alcotest.test_case "test_array_frame_axiom" `Quick
+      ; Alcotest.test_case "test_array_frame_axiom" `Slow
           (with_solver test_array_frame_axiom)
-      ; Alcotest.test_case "test_array_eq" `Quick (with_solver test_array_eq)
+      ; Alcotest.test_case "test_array_eq" `Slow (with_solver test_array_eq)
       ] )
 
   let test_array_get_value solver_module =
@@ -394,7 +393,7 @@ module Make (M : Mappings_intf.S_with_fresh) = struct
 
   let test_array_model =
     ( "test_array_model"
-    , [ Alcotest.test_case "test_array_get_value" `Quick
+    , [ Alcotest.test_case "test_array_get_value" `Slow
           (with_solver test_array_get_value)
       ] )
 
@@ -416,7 +415,7 @@ module Make (M : Mappings_intf.S_with_fresh) = struct
 
   let test_array_const =
     ( "test_array_const"
-    , [ Alcotest.test_case "test_array_const_symbolic" `Quick
+    , [ Alcotest.test_case "test_array_const_symbolic" `Slow
           (with_solver test_array_const_symbolic)
       ] )
 
@@ -493,17 +492,16 @@ module Make (M : Mappings_intf.S_with_fresh) = struct
 
   let test_fp =
     ( "test_fp"
-    , [ Alcotest.test_case "test_fp_get_value32" `Quick
+    , [ Alcotest.test_case "test_fp_get_value32" `Slow
           (with_solver test_fp_get_value32)
-      ; Alcotest.test_case "test_fp_get_value64" `Quick
+      ; Alcotest.test_case "test_fp_get_value64" `Slow
           (with_solver test_fp_get_value64)
-      ; Alcotest.test_case "test_fp_sqrt" `Quick (with_solver test_fp_sqrt)
-      ; Alcotest.test_case "test_fp_copysign32" `Quick
+      ; Alcotest.test_case "test_fp_sqrt" `Slow (with_solver test_fp_sqrt)
+      ; Alcotest.test_case "test_fp_copysign32" `Slow
           (with_solver test_fp_copysign32)
-      ; Alcotest.test_case "test_fp_copysign64" `Quick
+      ; Alcotest.test_case "test_fp_copysign64" `Slow
           (with_solver test_fp_copysign64)
-      ; Alcotest.test_case "test_to_ieee_bv" `Quick
-          (with_solver test_to_ieee_bv)
+      ; Alcotest.test_case "test_to_ieee_bv" `Slow (with_solver test_to_ieee_bv)
       ] )
 
   let test_string_length_model solver_module =
@@ -523,7 +521,7 @@ module Make (M : Mappings_intf.S_with_fresh) = struct
 
   let test_string =
     ( "test_string"
-    , [ Alcotest.test_case "test_string_length_model" `Quick
+    , [ Alcotest.test_case "test_string_length_model" `Slow
           (with_solver test_string_length_model)
       ] )
 
@@ -687,26 +685,24 @@ module Make (M : Mappings_intf.S_with_fresh) = struct
 
   let test_regexp =
     ( "test_regexp"
-    , [ Alcotest.test_case "test_re_allchar" `Quick
+    , [ Alcotest.test_case "test_re_allchar" `Slow
           (with_solver test_regexp_allchar)
-      ; Alcotest.test_case "test_re_diff" `Quick (with_solver test_regexp_diff)
-      ; Alcotest.test_case "test_re_diff_unsat" `Quick
+      ; Alcotest.test_case "test_re_diff" `Slow (with_solver test_regexp_diff)
+      ; Alcotest.test_case "test_re_diff_unsat" `Slow
           (with_solver test_regexp_diff_unsat)
-      ; Alcotest.test_case "test_re_concat" `Quick
+      ; Alcotest.test_case "test_re_concat" `Slow
           (with_solver test_regexp_concat)
-      ; Alcotest.test_case "test_re_union" `Quick
-          (with_solver test_regexp_union)
-      ; Alcotest.test_case "test_re_star" `Quick (with_solver test_regexp_star)
-      ; Alcotest.test_case "test_re_complex" `Quick
+      ; Alcotest.test_case "test_re_union" `Slow (with_solver test_regexp_union)
+      ; Alcotest.test_case "test_re_star" `Slow (with_solver test_regexp_star)
+      ; Alcotest.test_case "test_re_complex" `Slow
           (with_solver test_regexp_complex)
-      ; Alcotest.test_case "test_re_unsat" `Quick
-          (with_solver test_regexp_unsat)
-      ; Alcotest.test_case "test_re_none" `Quick (with_solver test_regexp_none)
+      ; Alcotest.test_case "test_re_unsat" `Slow (with_solver test_regexp_unsat)
+      ; Alcotest.test_case "test_re_none" `Slow (with_solver test_regexp_none)
       ] )
 
   let test_uninterpreted =
     ( "test_uninterpreted_function"
-    , [ Alcotest.test_case "test_int_bool_app" `Quick
+    , [ Alcotest.test_case "test_int_bool_app" `Slow
           (with_solver (fun solver_module ->
              let module Solver = (val solver_module : Solver_intf.S) in
              let solver =
@@ -790,7 +786,7 @@ module Make (M : Mappings_intf.S_with_fresh) = struct
 
   let test_extract =
     ( "test_extract"
-    , [ Alcotest.test_case "test_extract_bit_level" `Quick
+    , [ Alcotest.test_case "test_extract_bit_level" `Slow
           (with_solver test_extract_bit_level)
       ] )
 
@@ -840,9 +836,9 @@ module Make (M : Mappings_intf.S_with_fresh) = struct
 
   let test_typed_api_consistency =
     ( "test_typed_api_consistency"
-    , [ Alcotest.test_case "test_bitv32_to_bytes" `Quick
+    , [ Alcotest.test_case "test_bitv32_to_bytes" `Slow
           (with_solver test_bitv32_to_bytes)
-      ; Alcotest.test_case "test_bitv64_to_bytes" `Quick
+      ; Alcotest.test_case "test_bitv64_to_bytes" `Slow
           (with_solver test_bitv64_to_bytes)
       ] )
 
@@ -1088,13 +1084,13 @@ module Make (M : Mappings_intf.S_with_fresh) = struct
 
   let test_wasm_semantics =
     ( "test_wasm_semantics"
-    , [ Alcotest.test_case "test_wasm_bv_shifts" `Quick
+    , [ Alcotest.test_case "test_wasm_bv_shifts" `Slow
           (with_solver test_wasm_bv_shifts)
-      ; Alcotest.test_case "test_wasm_fp_min_max" `Quick
+      ; Alcotest.test_case "test_wasm_fp_min_max" `Slow
           (with_solver test_wasm_fp_min_max)
-      ; Alcotest.test_case "test_wasm_copysign" `Quick
+      ; Alcotest.test_case "test_wasm_copysign" `Slow
           (with_solver test_wasm_copysign)
-      ; Alcotest.test_case "test_wasm_trunc_sat" `Quick
+      ; Alcotest.test_case "test_wasm_trunc_sat" `Slow
           (with_solver test_wasm_trunc_sat)
       ] )
 end

@@ -1157,32 +1157,30 @@ let test_rewrite_quantifier () =
   assert_binder Binder.Forall
     "(assert (forall ((x i32)) (exists ((x i64)) (= x x))))"
 
-let () =
-  Alcotest.run "Expression unit tests"
-    [ ("test_hc", [ Alcotest.test_case "test_hc" `Quick test_hc ])
-    ; ("test_unop", test_unop)
-    ; ("test_binop", test_binop)
-    ; ("test_binop_wasm_smtlib", test_binop_wasm_smtlib)
-    ; ("test_relop", test_relop)
-    ; ("test_triop", test_triop)
-    ; ("test_cvtop", test_cvtop)
-    ; ("test_naryop", test_naryop)
-    ; ("test_simplify", test_simplify)
-    ; ("test_simplify_extract", test_simplify_extract)
-    ; ("test_simplify_concat", test_simplify_concat)
-    ; ("test_simplify_unop", test_simplify_unop)
-    ; ("test_simplify_normalize", test_simplify_normalize)
-    ; ("test_inline_symbol_values", test_inline_symbol_values)
-    ; ("test_printer", [ Alcotest.test_case "test_printer" `Quick test_printer ])
-    ; ( "test_printer_query"
-      , [ Alcotest.test_case "test_printer_query" `Quick test_printer_query ] )
-    ; ( "test_printer_wasm_ops"
-      , [ Alcotest.test_case "test_printer_wasm_ops" `Quick
-            test_printer_wasm_ops
-        ] )
-    ; ( "test_rewrite_quantifier"
-      , [ Alcotest.test_case "test_rewrite_quantifier" `Quick
-            test_rewrite_quantifier
-        ] )
-    ; ("test_return_type", test_return_type)
-    ]
+let tests =
+  [ ("test_hc", [ Alcotest.test_case "test_hc" `Quick test_hc ])
+  ; ("test_unop", test_unop)
+  ; ("test_binop", test_binop)
+  ; ("test_binop_wasm_smtlib", test_binop_wasm_smtlib)
+  ; ("test_relop", test_relop)
+  ; ("test_triop", test_triop)
+  ; ("test_cvtop", test_cvtop)
+  ; ("test_naryop", test_naryop)
+  ; ("test_simplify", test_simplify)
+  ; ("test_simplify_extract", test_simplify_extract)
+  ; ("test_simplify_concat", test_simplify_concat)
+  ; ("test_simplify_unop", test_simplify_unop)
+  ; ("test_simplify_normalize", test_simplify_normalize)
+  ; ("test_inline_symbol_values", test_inline_symbol_values)
+  ; ("test_printer", [ Alcotest.test_case "test_printer" `Quick test_printer ])
+  ; ( "test_printer_query"
+    , [ Alcotest.test_case "test_printer_query" `Quick test_printer_query ] )
+  ; ( "test_printer_wasm_ops"
+    , [ Alcotest.test_case "test_printer_wasm_ops" `Quick test_printer_wasm_ops
+      ] )
+  ; ( "test_rewrite_quantifier"
+    , [ Alcotest.test_case "test_rewrite_quantifier" `Quick
+          test_rewrite_quantifier
+      ] )
+  ; ("test_return_type", test_return_type)
+  ]

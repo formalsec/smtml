@@ -25,6 +25,5 @@ let test_eviction () =
     "new entry is present" (Some "c")
     (Cache.find_opt cache (key 3))
 
-let () =
-  Alcotest.run "LRU"
-    [ ("LRU", [ Alcotest.test_case "test_eviction" `Quick test_eviction ]) ]
+let tests =
+  [ ("LRU", [ Alcotest.test_case "test_eviction" `Quick test_eviction ]) ]

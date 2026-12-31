@@ -2,3 +2,12 @@
  (name smtml_test)
  (modules test_harness)
  (libraries fmt smtml alcotest zarith))
+
+(test
+ (name runtests)
+ (modules runtests)
+ (libraries
+  alcotest
+  smtml_unit_tests
+  smtml_test_solver
+  smtml_regression_tests))

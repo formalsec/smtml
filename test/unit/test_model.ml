@@ -97,12 +97,11 @@ let test_of_scfg () =
     "test_of_scfg" true
     (match model with Ok _ -> true | _ -> false)
 
-let () =
-  Alcotest.run "Test model serialization"
-    [ ( "test_json"
-      , [ Alcotest.test_case "test_to_json" `Quick test_to_json
-        ; Alcotest.test_case "test_of_json" `Quick test_of_json
-        ; Alcotest.test_case "test_rt_json" `Quick test_rt_json
-        ] )
-    ; ("test_scfg", [ Alcotest.test_case "test_of_scfg" `Quick test_of_scfg ])
-    ]
+let tests =
+  [ ( "test_json"
+    , [ Alcotest.test_case "test_to_json" `Quick test_to_json
+      ; Alcotest.test_case "test_of_json" `Quick test_of_json
+      ; Alcotest.test_case "test_rt_json" `Quick test_rt_json
+      ] )
+  ; ("test_scfg", [ Alcotest.test_case "test_of_scfg" `Quick test_of_scfg ])
+  ]

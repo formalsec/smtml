@@ -38,12 +38,11 @@ let test_not_available_message () =
     (String.starts_with ~prefix:"The Z3 solver is not installed"
        (Solver_error.to_string error) )
 
-let () =
-  Alcotest.run "solver_error"
-    [ ( "solver_error"
-      , [ Alcotest.test_case "unavailable backend raises" `Quick
-            test_unavailable_backend_raises
-        ; Alcotest.test_case "not available message" `Quick
-            test_not_available_message
-        ] )
-    ]
+let tests =
+  [ ( "solver_error"
+    , [ Alcotest.test_case "unavailable backend raises" `Quick
+          test_unavailable_backend_raises
+      ; Alcotest.test_case "not available message" `Quick
+          test_not_available_message
+      ] )
+  ]

@@ -41,10 +41,9 @@ let test_and_folding () =
   let res4 = Typed.Bool.and_ s f in
   Alcotest.check bool_testable "s && false == false" f res4
 
-let () =
-  Alcotest.run "Typed Bool Folding"
-    [ ( "folding"
-      , [ Alcotest.test_case "test_or_folding" `Quick test_or_folding
-        ; Alcotest.test_case "test_and_folding" `Quick test_and_folding
-        ] )
-    ]
+let tests =
+  [ ( "folding"
+    , [ Alcotest.test_case "test_or_folding" `Quick test_or_folding
+      ; Alcotest.test_case "test_and_folding" `Quick test_and_folding
+      ] )
+  ]
