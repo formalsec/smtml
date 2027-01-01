@@ -11,6 +11,7 @@ let is_available = function
   | Cvc5_solver -> Cvc5_mappings.is_available
   | Altergo_solver -> Altergo_mappings.is_available
   | Smtzilla_solver -> Smtzilla.is_available
+  | Minisat_solver -> Minisat_mappings.is_available
 
 let available = List.filter is_available supported_solvers
 
@@ -22,6 +23,7 @@ let mappings_of_solver : Solver_type.t -> (module Mappings.S_with_fresh) =
   | Cvc5_solver -> (module Cvc5_mappings)
   | Altergo_solver -> (module Altergo_mappings)
   | Smtzilla_solver -> (module Smtzilla)
+  | Minisat_solver -> (module Minisat_mappings)
 
 let solver =
   match available with

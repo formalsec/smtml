@@ -14,4 +14,5 @@ let tests : unit Alcotest.test list =
     ; register "solver.cvc5" Test_solver_cvc5.tests
     ; register "solver.colibri2" Test_solver_colibri2.tests
     ; register "solver.alt_ergo" Test_solver_altergo.tests
+    ; register "solver.minisat" Test_solver_minisat.tests
     ]
