@@ -69,7 +69,9 @@ module Int_test = struct
       check_value "test_mul" (int 9) (Eval.binop Ty_int Mul (int 3) (int 3))
     in
     let test_div () =
-      check_value "test_div" (int 2) (Eval.binop Ty_int Div (int 6) (int 3))
+      check_value "test_div" (int 2) (Eval.binop Ty_int Div (int 6) (int 3));
+      check_value "test_div_euclidean" (int (-3))
+        (Eval.binop Ty_int Div (int (-7)) (int 3))
     in
     let test_divide_by_zero () =
       Alcotest.check_raises "test_divide_by_zero" Division_by_zero (fun () ->
@@ -77,7 +79,9 @@ module Int_test = struct
         () )
     in
     let test_rem () =
-      check_value "test_rem" (int 0) (Eval.binop Ty_int Rem (int 6) (int 3))
+      check_value "test_rem" (int 0) (Eval.binop Ty_int Rem (int 6) (int 3));
+      check_value "test_rem_z3" (int (-7))
+        (Eval.binop Ty_int Rem (int (-1)) (int (-8)))
     in
     let test_pow () =
       check_value "test_pow" (int 8) (Eval.binop Ty_int Pow (int 2) (int 3))
@@ -536,11 +540,15 @@ module Str_test = struct
   let cvtop =
     let test_string_to_code () =
       check_value "test_string_to_code" (int 97)
-        (Eval.cvtop Ty_str String_to_code (str "a"))
+        (Eval.cvtop Ty_str String_to_code (str "a"));
+      check_value "test_string_to_code_empty" (int (-1))
+        (Eval.cvtop Ty_str String_to_code (str ""))
     in
     let test_string_from_code () =
       check_value "test_string_from_code" (str "b")
-        (Eval.cvtop Ty_str String_from_code (int 98))
+        (Eval.cvtop Ty_str String_from_code (int 98));
+      check_value "test_string_from_code_negative" (str "")
+        (Eval.cvtop Ty_str String_from_code (int (-1)))
     in
     let test_string_to_int () =
       check_value "test_string_to_int" (int 98)

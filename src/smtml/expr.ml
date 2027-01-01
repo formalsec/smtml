@@ -134,39 +134,6 @@ let[@inline] compare (hte1 : t) (hte2 : t) = compare hte1.tag hte2.tag
 
 let symbol s = make (Symbol s)
 
-(** The return type of an expression *)
-let rec ty (hte : t) : Ty.t =
-  match view hte with
-  | Val x -> Value.type_of x
-  | Ptr _ -> Ty_bitv 32
-  | Symbol x -> Symbol.type_of x
-  | List _ -> Ty_list
-  | App (sym, _) ->
-    begin match sym.ty with Ty_none -> Ty_app | ty -> ty
-    end
-  | Triop (_, Ite, _, hte1, hte2) ->
-    let ty1 = ty hte1 in
-    assert (
-      let ty2 = ty hte2 in
-      Ty.equal ty1 ty2 );
-    ty1
-  | Cvtop (_, (Zero_extend m | Sign_extend m), hte) -> (
-    match ty hte with Ty_bitv n -> Ty_bitv (n + m) | _ -> assert false )
-  | Unop (ty, _, _)
-  | Binop (ty, _, _, _)
-  | Triop (ty, _, _, _, _)
-  | Relop (ty, _, _, _)
-  | Cvtop (ty, _, _)
-  | Naryop (ty, _, _) ->
-    ty
-  | Extract (_, h, l) -> Ty_bitv (h - l + 1)
-  | Concat (e1, e2) -> (
-    match (ty e1, ty e2) with
-    | Ty_bitv n1, Ty_bitv n2 -> Ty_bitv (n1 + n2)
-    | t1, t2 ->
-      Fmt.failwith "Invalid concat of (%a) with (%a)" Ty.pp t1 Ty.pp t2 )
-  | Binder (_, _, e) -> ty e
-
 let rec return_type (hte : t) : Ty.t =
   match view hte with
   | Val v -> Value.type_of v
@@ -231,6 +198,36 @@ let rec return_type (hte : t) : Ty.t =
     | t1, t2 ->
       Fmt.failwith "Invalid concat of (%a) with (%a)" Ty.pp t1 Ty.pp t2 )
   | Binder (_, _, e) -> return_type e
+
+(** The return type of an expression *)
+let rec ty (hte : t) : Ty.t =
+  match view hte with
+  | Val x -> Value.type_of x
+  | Ptr _ -> Ty_bitv 32
+  | Symbol x -> Symbol.type_of x
+  | List _ -> Ty_list
+  | App (sym, _) ->
+    begin match sym.ty with Ty_none -> Ty_app | ty -> ty
+    end
+  (* The branches of an [ite] can be comparisons over different sorts, whose
+     [ty] differ although they both return a boolean. *)
+  | Triop (_, Ite, _, _, _) -> return_type hte
+  | Cvtop (_, (Zero_extend m | Sign_extend m), hte) -> (
+    match ty hte with Ty_bitv n -> Ty_bitv (n + m) | _ -> assert false )
+  | Unop (ty, _, _)
+  | Binop (ty, _, _, _)
+  | Triop (ty, _, _, _, _)
+  | Relop (ty, _, _, _)
+  | Cvtop (ty, _, _)
+  | Naryop (ty, _, _) ->
+    ty
+  | Extract (_, h, l) -> Ty_bitv (h - l + 1)
+  | Concat (e1, e2) -> (
+    match (ty e1, ty e2) with
+    | Ty_bitv n1, Ty_bitv n2 -> Ty_bitv (n1 + n2)
+    | t1, t2 ->
+      Fmt.failwith "Invalid concat of (%a) with (%a)" Ty.pp t1 Ty.pp t2 )
+  | Binder (_, _, e) -> ty e
 
 let rec is_symbolic (v : t) : bool =
   match view v with
