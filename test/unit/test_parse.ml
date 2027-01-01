@@ -90,15 +90,15 @@ let test_diagnostics_unsupported () =
 let test_diagnostics_indexed_unsupported () =
   let script =
     {|(declare-const x (_ BitVec 8))
-      (assert (= ((_ sign_extend 8) x) x))|}
+      (assert (= ((_ rotate_left 3) x) x))|}
   in
   match Parse.Smtlib.diagnostics script with
   | [ diagnostic ] ->
     Alcotest.(check string) "kind" "unsupported" (kind_name diagnostic.kind);
     Alcotest.(check int) "line" 2 diagnostic.start_line;
     Alcotest.(check bool)
-      "mentions sign_extend" true
-      (contains ~sub:"sign_extend" diagnostic.message)
+      "mentions rotate_left" true
+      (contains ~sub:"rotate_left" diagnostic.message)
   | diagnostics ->
     Alcotest.failf "expected 1 diagnostic, got %d" (List.length diagnostics)
 

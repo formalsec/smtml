@@ -351,4 +351,10 @@ module Smtlib : sig
   val pp_binop : (t * Binop.t) Fmt.t
 
   val pp_relop : (t * Relop.t) Fmt.t
+
+  val pp_triop : Triop.t Fmt.t
+
+  val pp_cvtop : (t * Cvtop.t) Fmt.t
+
+  val pp_naryop : (t * Naryop.t) Fmt.t
 end
