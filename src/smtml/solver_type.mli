@@ -16,6 +16,7 @@ type t =
   | Cvc5_solver  (** Represents the CVC5 solver. *)
   | Altergo_solver  (** Represents the Alt-Ergo solver. *)
   | Smtzilla_solver  (** Represents the SMTZilla solver. *)
+  | Minisat_solver  (** Represents the MiniSat solver. *)
 
 (** [supported_solvers] returns a list of all supported solvers. *)
 val supported_solvers : t list

@@ -9,5 +9,6 @@
   test_solver_bitwuzla
   test_solver_colibri2
   test_solver_cvc5
+  test_solver_minisat
   test_solver_z3)
  (libraries fmt smtml smtml_test alcotest zarith))

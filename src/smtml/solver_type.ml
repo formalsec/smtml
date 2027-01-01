@@ -9,6 +9,7 @@ type t =
   | Cvc5_solver
   | Altergo_solver
   | Smtzilla_solver
+  | Minisat_solver
 [@@deriving enumerate]
 
 let supported_solvers = all
@@ -21,6 +22,7 @@ let of_string s =
   | "cvc5" -> Ok Cvc5_solver
   | "alt-ergo" -> Ok Altergo_solver
   | "smtzilla" -> Ok Smtzilla_solver
+  | "minisat" -> Ok Minisat_solver
   | s -> Fmt.error_msg "unknown solver %s" s
 
 let pp fmt = function
@@ -30,5 +32,6 @@ let pp fmt = function
   | Cvc5_solver -> Fmt.string fmt "cvc5"
   | Altergo_solver -> Fmt.string fmt "Alt-Ergo"
   | Smtzilla_solver -> Fmt.string fmt "SMTZilla"
+  | Minisat_solver -> Fmt.string fmt "MiniSat"
 
 let conv = Cmdliner.Arg.conv (of_string, pp)

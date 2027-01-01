@@ -34,6 +34,7 @@
   lru
   mappings
   mappings_intf
+  minisat_mappings
   model
   num
   op_intf
@@ -122,7 +123,12 @@
    altergo_mappings.ml
    from
    (alt-ergo-lib -> altergo_mappings.default.ml)
-   (-> altergo_mappings.nop.ml)))
+   (-> altergo_mappings.nop.ml))
+  (select
+   minisat_mappings.ml
+   from
+   (minisat -> minisat_mappings.default.ml)
+   (-> minisat_mappings.nop.ml)))
  (instrumentation
   (backend bisect_ppx --exclusions src/smtml/bisect.exclude)
   (deps bisect.exclude))
@@ -135,7 +141,8 @@
   bitwuzla_mappings.nop.ml
   cvc5_mappings.nop.ml
   z3_mappings.nop.ml
-  altergo_mappings.nop.ml)
+  altergo_mappings.nop.ml
+  minisat_mappings.nop.ml)
  (deps mappings.nop.ml)
  (action
   (progn
@@ -168,6 +175,12 @@
     (progn
      (echo "let solver_name = \"alt-ergo\"\n")
      (echo "let solver_package = solver_name\n")
+     (cat %{deps})))
+   (with-stdout-to
+    minisat_mappings.nop.ml
+    (progn
+     (echo "let solver_name = \"MiniSat\"\n")
+     (echo "let solver_package = \"minisat\"\n")
      (cat %{deps}))))))
 
 (executable
