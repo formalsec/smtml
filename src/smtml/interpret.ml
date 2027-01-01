@@ -50,7 +50,7 @@ module Make (Solver : Solver_intf.S) = struct
   let eval stmt (state : exec_state) ~no_strict_status ~quiet : exec_state =
     let { solver; expected_status; _ } = state in
     match stmt with
-    | Assert e ->
+    | Command.Assert e ->
       Log.debug (fun k -> k "assert: %a" Expr.pp e);
       Solver.add solver [ e ];
       state
@@ -104,7 +104,7 @@ module Make (Solver : Solver_intf.S) = struct
       state
     | Get_assertions | Get_assignment | Reset | Reset_assertions | Get_info _
     | Get_option _ | Get_value _ | Set_option _ ->
-      Log.debug (fun k -> k "Unsupported: %a" Ast.pp stmt);
+      Log.debug (fun k -> k "Unsupported: %a" Ast.Command.pp stmt);
       state
 
   let rec loop (state : exec_state) ~no_strict_status ~quiet : exec_state =
@@ -119,7 +119,9 @@ module Make (Solver : Solver_intf.S) = struct
     [ `Sat | `Unsat | `Unknown ] option =
     List.find_map
       (fun cmd ->
-        match cmd with Ast.Set_info expr -> Status.of_expr expr | _ -> None )
+        match cmd with
+        | Ast.Command.Set_info expr -> Status.of_expr expr
+        | _ -> None )
       script
 
   let start ?state ?(quiet = false) ?timeout ~no_strict_status

@@ -220,11 +220,11 @@ let rec rewrite_expr (type_map, expr_map) hte ~no_simpls =
 
 (** Acccumulates types of symbols in [type_map] and calls rewrite_expr *)
 let rewrite_cmd type_map cmd ~no_simpls =
-  debug " rewrite_cmd: %a@." (fun k -> k Ast.pp cmd);
+  debug " rewrite_cmd: %a@." (fun k -> k Ast.Command.pp cmd);
   match cmd with
-  | Ast.Assert hte ->
+  | Ast.Command.Assert hte ->
     let hte = rewrite_expr (type_map, Symb_map.empty) hte ~no_simpls in
-    (type_map, Ast.Assert hte)
+    (type_map, Ast.Command.Assert hte)
   | Check_sat htes ->
     let htes =
       List.map (rewrite_expr (type_map, Symb_map.empty) ~no_simpls) htes
@@ -244,7 +244,7 @@ let rewrite ?(no_simpls = false) script =
     List.fold_left
       (fun (type_map, cmds) cmd ->
         let type_map, new_cmd = rewrite_cmd type_map cmd ~no_simpls in
-        debug "     new_cmd: %a@." (fun k -> k Ast.pp new_cmd);
+        debug "     new_cmd: %a@." (fun k -> k Ast.Command.pp new_cmd);
         (type_map, new_cmd :: cmds) )
       (Symb_map.empty, []) script
   in

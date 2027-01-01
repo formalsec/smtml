@@ -121,7 +121,7 @@ let test_diagnostics_no_sort_registration () =
   );
   match Parse.Smtlib.from_string "(declare-const x A)" with
   | Error (`Msg err) -> Alcotest.failf "unexpected parse error: %s" err
-  | Ok [ Ast.Declare_const { sort; _ } ] ->
+  | Ok [ Ast.Command.Declare_const { sort; _ } ] ->
     Alcotest.(check bool)
       "A was not registered by diagnostics" true
       (Ty.equal (Symbol.type_of sort) Ty_none)

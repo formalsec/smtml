@@ -1132,7 +1132,7 @@ let test_rewrite_quantifier () =
   in
   let assert_binder expected_binder script_src =
     match rewrite script_src with
-    | [ Ast.Assert e ] -> (
+    | [ Ast.Command.Assert e ] -> (
       match Expr.view e with
       | Expr.Binder (binder, vars, _body) ->
         Alcotest.(check bool)
