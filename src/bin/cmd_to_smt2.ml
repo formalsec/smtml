@@ -15,7 +15,7 @@ let run (settings : Settings.To_smt2.t) =
     | Error (`Msg err) -> Fmt.failwith "%s" err
   in
   let assertions =
-    List.filter_map (function Ast.Assert e -> Some e | _ -> None) ast
+    List.filter_map (function Ast.Command.Assert e -> Some e | _ -> None) ast
   in
   let name = Fpath.to_string @@ Fpath.base settings.filename in
   Fmt.pr "%a" (Mappings.Smtlib.pp ~name ?logic:None ?status:None) assertions
@@ -27,6 +27,6 @@ let run_to_smtml ~filename =
     | Error (`Msg err) -> Fmt.failwith "%s" err
   in
   let assertions =
-    List.filter_map (function Ast.Assert e -> Some e | _ -> None) ast
+    List.filter_map (function Ast.Command.Assert e -> Some e | _ -> None) ast
   in
   Fmt.pr "%a" Expr.pp_smtml assertions

@@ -13,4 +13,4 @@
     [path] is the file path to read and process. The function returns a list of
     AST nodes resulting from the rewrite process. *)
 val until_rewrite :
-  ?no_simpls:bool -> Fpath.t -> (Ast.t list, [> `Msg of string ]) result
+  ?no_simpls:bool -> Fpath.t -> (Ast.Command.t list, [> `Msg of string ]) result

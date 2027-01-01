@@ -365,9 +365,9 @@ module Term = struct
 end
 
 module Statement = struct
-  open Ast
+  open Ast.Command
 
-  type t = Ast.t
+  type t = Ast.Command.t
 
   let reset ?loc:_ () = Reset
 

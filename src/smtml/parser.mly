@@ -61,7 +61,7 @@ let bind_vars env vars =
 %token <Ty.t> TYPE
 %token <Logic.t> LOGIC
 
-%start <Ast.t list> script
+%start <Ast.Script.t> script
 %start <Expr.t> expression
 %%
 
@@ -97,16 +97,16 @@ let stmt :=
     {
       fun env ->
         let sym = Symbol.make_const t x in
-        ( Ast.Declare_const { id = sym; sort = sym }
+        ( Ast.Command.Declare_const { id = sym; sort = sym }
         , Env.add x sym env )
     }
   | LPAREN; ASSERT; e = sexpr; RPAREN;
-    { fun env -> (Ast.Assert (e env), env) }
-  | LPAREN; CHECK_SAT; RPAREN; { fun env -> (Ast.Check_sat [], env) }
-  | LPAREN; PUSH; RPAREN; { fun env -> (Ast.Push 1, env) }
-  | LPAREN; POP; n = NUM; RPAREN; { fun env -> (Ast.Pop (Z.to_int n), env) }
-  | LPAREN; GET_MODEL; RPAREN; { fun env -> (Ast.Get_model, env) }
-  | LPAREN; SET_LOGIC; l = LOGIC; RPAREN; { fun env -> (Ast.Set_logic l, env) }
+    { fun env -> (Ast.Command.Assert (e env), env) }
+  | LPAREN; CHECK_SAT; RPAREN; { fun env -> (Ast.Command.Check_sat [], env) }
+  | LPAREN; PUSH; RPAREN; { fun env -> (Ast.Command.Push 1, env) }
+  | LPAREN; POP; n = NUM; RPAREN; { fun env -> (Ast.Command.Pop (Z.to_int n), env) }
+  | LPAREN; GET_MODEL; RPAREN; { fun env -> (Ast.Command.Get_model, env) }
+  | LPAREN; SET_LOGIC; l = LOGIC; RPAREN; { fun env -> (Ast.Command.Set_logic l, env) }
 
 let sexpr :=
   | x = symbol_name; { fun env -> Expr.symbol (symbol_of_env env x) }
